@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>崩鐵封面製作工坊 — HSR Cover Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Noto+Sans+TC:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-star">✦</span>
+      <div>
+        <h1>崩鐵封面製作工坊</h1>
+        <span class="brand-sub">HSR Cover Studio · B站 / YouTube 專用</span>
+      </div>
+    </div>
+
+    <div class="template-tabs" role="tablist">
+      <button class="tab-btn active" data-template="zeroT">
+        <span class="tab-badge">B站熱門</span> 0T / 低金攻略風
+      </button>
+      <button class="tab-btn" data-template="split">
+        <span class="tab-badge yt">YT熱門</span> 多隊分割對比風
+      </button>
+      <button class="tab-btn" data-template="guide">
+        <span class="tab-badge gold">攻略</span> 角色評測指南風
+      </button>
+    </div>
+
+    <div class="topbar-actions">
+      <select id="safeZoneSelect" class="select-compact" title="平台介面安全區預覽（不會輸出到成圖）">
+        <option value="none">遮罩預覽：關閉</option>
+        <option value="bilibili">預覽 B站時長與數據條</option>
+        <option value="youtube">預覽 YouTube 時長標籤</option>
+      </select>
+      <select id="exportSizeSelect" class="select-compact" title="輸出解析度">
+        <option value="1920x1080">1920 × 1080 (Full HD)</option>
+        <option value="1280x720">1280 × 720 (YT / B站標準)</option>
+      </select>
+      <button id="btnExportPng" class="btn-primary">匯出 PNG</button>
+      <button id="btnExportJpg" class="btn-secondary">匯出 JPG</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar: Local Asset Browser -->
+    <aside class="panel panel-left">
+      <div class="panel-header">
+        <h2>本地素材庫 <span id="assetCountBadge" class="count-badge">載入中...</span></h2>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button id="btnExpandGallery" class="btn-small" title="全螢幕大圖展開挑選素材">⊞ 展開</button>
+          <label class="upload-btn" title="從電腦選擇任意圖片（如 Boss 截圖、二創圖）">
+            ＋ 自訂
+            <input type="file" id="customUploadInput" accept="image/*" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="target-slot-banner">
+        <span>點擊素材將套用至：</span>
+        <strong id="activeSlotLabel">左側主角色</strong>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="assetSearch" placeholder="搜尋角色或檔名（如：黃泉、姬子、緋英）" autocomplete="off" />
+      </div>
+
+      <div class="cat-pills" id="catPills">
+        <button class="pill active" data-cat="全部">全部</button>
+        <button class="pill" data-cat="立繪">立繪</button>
+        <button class="pill" data-cat="光錐">光錐</button>
+        <button class="pill" data-cat="時裝">時裝</button>
+        <button class="pill" data-cat="奇緣星魂">奇緣星魂</button>
+        <button class="pill" data-cat="預告圖">預告圖</button>
+        <button class="pill" data-cat="賀圖">賀圖</button>
+        <button class="pill" data-cat="BOSS">BOSS</button>
+      </div>
+
+      <div class="asset-grid" id="assetGrid">
+        <div class="empty-hint">正在讀取 STARRAIL 資料夾素材...</div>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Live Interactive Canvas -->
+    <section class="stage-area">
+      <div class="slot-bar" id="slotBar"></div>
+
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="coverCanvas" width="1920" height="1080"></canvas>
+        <div class="canvas-hint">提示：直接在畫布上「拖曳」可調整選中圖層位置，「滾輪」可縮放大小</div>
+      </div>
+
+      <div class="stage-footer">
+        <div class="mini-preview-card">
+          <div class="mini-label">手機端小圖可讀性預覽（Squint Test）</div>
+          <canvas id="miniCanvas" width="320" height="180"></canvas>
+        </div>
+        <div class="quick-transform" id="quickTransform">
+          <div class="mini-label">目前圖層微調（<span id="transformSlotName">左側主角色</span>）</div>
+          <div class="slider-row">
+            <label>縮放</label>
+            <input type="range" id="slotScale" min="0.2" max="3.0" step="0.02" value="1" />
+            <span id="slotScaleVal">100%</span>
+          </div>
+          <div class="slider-row">
+            <label>水平 X</label>
+            <input type="range" id="slotX" min="-800" max="800" step="2" value="0" />
+            <span id="slotXVal">0</span>
+          </div>
+          <div class="slider-row">
+            <label>垂直 Y</label>
+            <input type="range" id="slotY" min="-800" max="800" step="2" value="0" />
+            <span id="slotYVal">0</span>
+          </div>
+          <div class="btn-row">
+            <button id="btnResetSlot" class="btn-small">重設此圖層位置</button>
+            <button id="btnClearSlot" class="btn-small btn-danger">清除此圖層圖片</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Template Inspector -->
+    <aside class="panel panel-right">
+      <div class="panel-header">
+        <h2 id="inspectorTitle">模板設定</h2>
+        <button id="btnLoadDemo" class="btn-small">載入示範範例</button>
+      </div>
+      <div class="inspector-body" id="inspectorBody"></div>
+    </aside>
+  </main>
+
+  <!-- Full-Screen Expanded Asset Gallery Modal -->
+  <div class="gallery-modal" id="galleryModal">
+    <div class="gallery-modal-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <h2 style="font-size:18px;font-weight:900;">⊞ 展開素材庫（套用至：<span id="modalSlotLabel" style="color:var(--accent);">左側主角色</span>）</h2>
+        <input type="text" id="modalSearch" placeholder="搜尋角色、光錐或 Boss 名稱..." style="width:280px;background:var(--bg-card);border:1px solid var(--border);color:#fff;padding:7px 12px;border-radius:8px;font-size:13px;outline:none;" />
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="cat-pills" id="modalCatPills" style="border:none;padding:0;">
+          <button class="pill active" data-cat="全部">全部</button>
+          <button class="pill" data-cat="立繪">立繪</button>
+          <button class="pill" data-cat="光錐">光錐</button>
+          <button class="pill" data-cat="時裝">時裝</button>
+          <button class="pill" data-cat="奇緣星魂">奇緣星魂</button>
+          <button class="pill" data-cat="預告圖">預告圖</button>
+          <button class="pill" data-cat="賀圖">賀圖</button>
+          <button class="pill" data-cat="BOSS">BOSS</button>
+        </div>
+        <button id="btnCloseGallery" class="btn-primary">✕ 關閉</button>
+      </div>
+    </div>
+    <div class="gallery-modal-grid" id="modalAssetGrid"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

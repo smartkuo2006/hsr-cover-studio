@@ -1,0 +1,1342 @@
+(() => {
+  const W = 1920;
+  const H = 1080;
+
+  const canvas = document.getElementById('coverCanvas');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('miniCanvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  // State
+  let allFolders = [];
+  let flatAssets = [];
+  let activeCategory = '全部';
+  let searchQuery = '';
+  let currentTemplate = 'zeroT'; // 'zeroT' | 'split' | 'guide'
+  let safeZoneMode = 'none'; // 'none' | 'bilibili' | 'youtube'
+  let activeSlotKey = 'hero';
+
+  const imageCache = new Map();
+
+  function makeLayer(url = '', scale = 1, x = 0, y = 0) {
+    return { url, scale, x, y, label: '' };
+  }
+
+  const state = {
+    zeroT: {
+      hero: makeLayer('', 1.25, -40, 40),
+      boss: makeLayer('', 1.1, 180, -30),
+      bossOpacity: 0.34,
+      bossBlur: 2,
+      enBig: 'HIMEKO',
+      enSub: 'Himeko nova',
+      enFooter: 'HONKAI STAR RAIL',
+      line1Big: '1',
+      line1Main: '金',
+      line1Sub: '+0楊',
+      line2Text: '無凹 0T',
+      modeLine1: '混沌回憶',
+      modeLine2: '漆黑殘響',
+      modeVer: 'ver4.7',
+      bossName: '天譴之矛',
+      themeColor: '#6b1020',
+      themeAccent: '#b81d38',
+      textTopColor: '#9e1b32',
+      textBotColor: '#3d0812',
+      bgTint: '#d8b4a0',
+      squad: [
+        { layer: makeLayer('', 1.6, 0, 80), badge: '00', name: '角色1' },
+        { layer: makeLayer('', 1.6, 0, 80), badge: '00', name: '角色2' },
+        { layer: makeLayer('', 1.6, 0, 80), badge: '60', name: '角色3' },
+        { layer: makeLayer('', 1.6, 0, 80), badge: '60', name: '角色4' },
+      ],
+    },
+    split: {
+      panelCount: 3,
+      diagonal: false,
+      topTitle: '4.7星啟混沌',
+      topColor1: '#1d4ed8',
+      topColor2: '#0f2d7a',
+      topStroke: '#ffffff',
+      topSize: 126,
+      captionColor: '#ffe033',
+      captionSize: 78,
+      stripOpacity: 0.72,
+      panels: [
+        { layer: makeLayer('', 1.15, 0, 40), caption: '2+1 黃泉' },
+        { layer: makeLayer('', 1.15, 0, 40), caption: '0+1 景元' },
+        { layer: makeLayer('', 1.15, 0, 40), caption: '1+1 緋英' },
+        { layer: makeLayer('', 1.15, 0, 40), caption: '0+1 艾蓮' },
+      ],
+    },
+    guide: {
+      hero: makeLayer('', 1.08, -220, 40),
+      lc: makeLayer('', 1.0, 0, 0),
+      showLc: true,
+      badgeText: '4.8 深度評測',
+      line1: '必抽嗎？',
+      line2: '0+1 實測解析',
+      subTag: '光錐對比 · 配隊推薦 · 抽取建議',
+      bgColor1: '#0f172a',
+      bgColor2: '#1e3a5f',
+      accentColor: '#38bdf8',
+      line1Color: '#fde047',
+      line2Color: '#ffffff',
+    },
+  };
+
+  const ZEROT_PRESETS = [
+    { name: '緋紅姬子', themeColor: '#6b1020', themeAccent: '#b81d38', textTopColor: '#9e1b32', textBotColor: '#3d0812', bgTint: '#d8b4a0' },
+    { name: '暗紫黃泉', themeColor: '#2d114d', themeAccent: '#6d28d9', textTopColor: '#7c3aed', textBotColor: '#1e0a36', bgTint: '#b8a8d8' },
+    { name: '鎏金景元', themeColor: '#5c3c09', themeAccent: '#b45309', textTopColor: '#d97706', textBotColor: '#451a03', bgTint: '#e5cfa0' },
+    { name: '翠火流螢', themeColor: '#0e4738', themeAccent: '#059669', textTopColor: '#10b981', textBotColor: '#063326', bgTint: '#a7d9c9' },
+    { name: '極寒冰藍', themeColor: '#0f2c59', themeAccent: '#2563eb', textTopColor: '#3b82f6', textBotColor: '#0c1f40', bgTint: '#a8c6e8' },
+    { name: '黑金典雅', themeColor: '#1f1c18', themeAccent: '#a16207', textTopColor: '#f59e0b', textBotColor: '#78350f', bgTint: '#c9bfa8' },
+  ];
+
+  // Image loader with cache
+  function loadImage(url) {
+    if (!url) return Promise.resolve(null);
+    if (imageCache.has(url)) return Promise.resolve(imageCache.get(url));
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        imageCache.set(url, img);
+        resolve(img);
+      };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+
+  function getImageSync(url) {
+    if (!url) return null;
+    if (imageCache.has(url)) return imageCache.get(url);
+    loadImage(url).then(() => render());
+    return null;
+  }
+
+  // Helper: draw image cover-fit inside rect with user offset & scale
+  function drawLayerInBox(c, img, layer, bx, by, bw, bh, alignTop = true) {
+    if (!img) return;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const baseScale = Math.max(bw / iw, bh / ih);
+    const s = baseScale * (layer.scale || 1);
+    const dw = iw * s;
+    const dh = ih * s;
+    const cx = bx + bw / 2 + (layer.x || 0);
+    const cy = alignTop ? by + dh / 2 - (dh - bh) * 0.25 + (layer.y || 0) : by + bh / 2 + (layer.y || 0);
+    c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  }
+
+  // Helper: draw stroked gradient text
+  function drawStylizedText(c, text, x, y, opts) {
+    c.save();
+    c.font = opts.font;
+    c.textAlign = opts.align || 'center';
+    c.textBaseline = opts.baseline || 'middle';
+    c.lineJoin = 'round';
+    c.miterLimit = 2;
+
+    if (opts.shadowBlur) {
+      c.shadowColor = opts.shadowColor || 'rgba(0,0,0,0.65)';
+      c.shadowBlur = opts.shadowBlur;
+      c.shadowOffsetX = opts.shadowX || 0;
+      c.shadowOffsetY = opts.shadowY || 8;
+    }
+
+    if (opts.outerStrokeWidth) {
+      c.lineWidth = opts.outerStrokeWidth;
+      c.strokeStyle = opts.outerStrokeColor || '#000';
+      c.strokeText(text, x, y);
+    }
+
+    if (opts.strokeWidth) {
+      c.lineWidth = opts.strokeWidth;
+      c.strokeStyle = opts.strokeColor || '#ffffff';
+      c.strokeText(text, x, y);
+    }
+
+    c.shadowColor = 'transparent';
+    c.shadowBlur = 0;
+    c.fillStyle = opts.fill || '#ffffff';
+    c.fillText(text, x, y);
+    c.restore();
+  }
+
+  // ========================================================
+  // TEMPLATE 1: B站 0T / 低金競速攻略風 (Reference Image 1)
+  // ========================================================
+  function renderZeroT(c) {
+    const s = state.zeroT;
+    const squadW = 240;
+    const contentW = W - squadW;
+
+    // 1. Base warm/tinted backdrop
+    const bgGrad = c.createLinearGradient(0, 0, contentW, H);
+    bgGrad.addColorStop(0, '#f3ece4');
+    bgGrad.addColorStop(0.45, s.bgTint);
+    bgGrad.addColorStop(1, '#3a2420');
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, W, H);
+
+    // 2. Boss / Background artwork on center-right
+    const bossImg = getImageSync(s.boss.url);
+    if (bossImg) {
+      c.save();
+      c.beginPath();
+      c.rect(420, 0, contentW - 420, H);
+      c.clip();
+      c.globalAlpha = s.bossOpacity;
+      if (s.bossBlur > 0) c.filter = `blur(${s.bossBlur}px) saturate(0.85)`;
+      drawLayerInBox(c, bossImg, s.boss, 420, 0, contentW - 420, H, false);
+      c.restore();
+    }
+
+    // Soft light glow behind center typography so text always pops
+    const radGlow = c.createRadialGradient(1040, 430, 60, 1040, 430, 560);
+    radGlow.addColorStop(0, 'rgba(255, 248, 240, 0.72)');
+    radGlow.addColorStop(0.55, 'rgba(255, 240, 228, 0.25)');
+    radGlow.addColorStop(1, 'rgba(255, 240, 228, 0)');
+    c.fillStyle = radGlow;
+    c.fillRect(420, 0, contentW - 420, H);
+
+    // 3. Left Hero Character with feathered right edge
+    const heroImg = getImageSync(s.hero.url);
+    if (heroImg) {
+      const heroCanvas = document.createElement('canvas');
+      heroCanvas.width = 960;
+      heroCanvas.height = H;
+      const hctx = heroCanvas.getContext('2d');
+      drawLayerInBox(hctx, heroImg, s.hero, 0, 0, 860, H, true);
+      // Feather right edge smoothly
+      hctx.globalCompositeOperation = 'destination-in';
+      const maskGrad = hctx.createLinearGradient(580, 0, 920, 0);
+      maskGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      maskGrad.addColorStop(0.65, 'rgba(0,0,0,0.85)');
+      maskGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      hctx.fillStyle = maskGrad;
+      hctx.fillRect(0, 0, 960, H);
+      c.drawImage(heroCanvas, 0, 0);
+    }
+
+    // 4. Far-left vertical English typography & theme strip
+    c.save();
+    // Vertical big outlined English name
+    c.translate(115, H - 70);
+    c.rotate(-Math.PI / 2);
+    c.font = '800 132px "Cinzel", "Noto Serif TC", serif';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.lineWidth = 5;
+    c.strokeStyle = 'rgba(255,255,255,0.82)';
+    c.strokeText(s.enBig.toUpperCase(), 0, 0);
+    c.fillStyle = 'rgba(255,255,255,0.22)';
+    c.fillText(s.enBig.toUpperCase(), 0, 0);
+    c.restore();
+
+    // Vertical colored ribbon strip
+    if (s.enSub) {
+      c.save();
+      c.fillStyle = s.themeAccent;
+      c.globalAlpha = 0.88;
+      c.fillRect(195, 0, 74, 420);
+      c.globalAlpha = 1;
+      c.translate(232, 395);
+      c.rotate(-Math.PI / 2);
+      c.font = '600 44px "Cinzel", serif';
+      c.fillStyle = '#fff5f5';
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(s.enSub, 0, 0);
+      c.restore();
+    }
+
+    // Bottom left tiny footer
+    if (s.enFooter) {
+      c.save();
+      c.font = '700 28px "Cinzel", sans-serif';
+      c.fillStyle = 'rgba(255,255,255,0.75)';
+      c.textAlign = 'left';
+      c.fillText(s.enFooter, 220, H - 24);
+      c.restore();
+    }
+
+    // 5. Bottom-Right Dark Themed Banner Bar (Mode + Boss Name)
+    const barY = 825;
+    const barH = 255;
+    const barX = 685;
+    c.save();
+    const barGrad = c.createLinearGradient(barX, barY, contentW, barY);
+    barGrad.addColorStop(0, s.themeColor);
+    barGrad.addColorStop(1, '#26070d');
+    c.fillStyle = barGrad;
+    c.fillRect(barX, barY, contentW - barX, barH);
+
+    // Subtle top accent line on bar
+    c.fillStyle = 'rgba(255, 225, 200, 0.35)';
+    c.fillRect(barX, barY, contentW - barX, 4);
+
+    // Mode left 2-line + version
+    c.fillStyle = '#f8e9e0';
+    c.textAlign = 'right';
+    c.font = '900 58px "Noto Serif TC", serif';
+    c.fillText(s.modeLine1, barX + 355, barY + 95);
+    c.font = '700 52px "Noto Serif TC", serif';
+    c.fillStyle = '#e7d0c4';
+    c.fillText(s.modeLine2, barX + 355, barY + 165);
+    c.font = '700 32px "Cinzel", "Noto Sans TC", sans-serif';
+    c.fillStyle = '#c8a696';
+    c.fillText(s.modeVer, barX + 355, barY + 215);
+
+    // Large Boss / Stage name
+    c.textAlign = 'left';
+    c.font = '900 132px "Noto Serif TC", serif';
+    const bossGrad = c.createLinearGradient(0, barY + 40, 0, barY + 210);
+    bossGrad.addColorStop(0, '#fff7ed');
+    bossGrad.addColorStop(1, '#d6b49c');
+    c.fillStyle = bossGrad;
+    c.fillText(s.bossName, barX + 380, barY + 165);
+    c.restore();
+
+    // 6. Center Hero Typography (Row 1: Big Number + Main + Sub, Row 2: 0T Hook)
+    const textCenterX = 1175;
+    const r1Y = 325;
+
+    // Measure Row 1 parts to center nicely
+    c.save();
+    const fBig = '900 390px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    const fMain = '900 220px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    const fSub = '900 132px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+
+    c.font = fBig;
+    const wBig = s.line1Big ? c.measureText(s.line1Big).width : 0;
+    c.font = fMain;
+    const wMain = s.line1Main ? c.measureText(s.line1Main).width : 0;
+    c.font = fSub;
+    const wSub = s.line1Sub ? c.measureText(s.line1Sub).width : 0;
+
+    const totalW1 = wBig + wMain + wSub + (wBig ? 8 : 0) + (wSub ? 10 : 0);
+    let curX = textCenterX - totalW1 / 2;
+
+    const fillGrad1 = c.createLinearGradient(0, r1Y - 190, 0, r1Y + 160);
+    fillGrad1.addColorStop(0, s.textTopColor);
+    fillGrad1.addColorStop(0.55, s.themeAccent);
+    fillGrad1.addColorStop(1, s.textBotColor);
+
+    if (s.line1Big) {
+      drawStylizedText(c, s.line1Big, curX + wBig / 2, r1Y - 15, {
+        font: fBig,
+        fill: fillGrad1,
+        strokeColor: '#ffffff',
+        strokeWidth: 28,
+        shadowBlur: 22,
+        shadowY: 10,
+      });
+      curX += wBig + 8;
+    }
+    if (s.line1Main) {
+      drawStylizedText(c, s.line1Main, curX + wMain / 2, r1Y + 42, {
+        font: fMain,
+        fill: fillGrad1,
+        strokeColor: '#ffffff',
+        strokeWidth: 24,
+        shadowBlur: 18,
+        shadowY: 10,
+      });
+      curX += wMain + 10;
+    }
+    if (s.line1Sub) {
+      drawStylizedText(c, s.line1Sub, curX + wSub / 2, r1Y + 62, {
+        font: fSub,
+        fill: fillGrad1,
+        strokeColor: '#ffffff',
+        strokeWidth: 20,
+        shadowBlur: 16,
+        shadowY: 8,
+      });
+    }
+
+    // Row 2: Huge 0T line
+    const r2Y = 635;
+    const fillGrad2 = c.createLinearGradient(0, r2Y - 130, 0, r2Y + 130);
+    fillGrad2.addColorStop(0, s.textTopColor);
+    fillGrad2.addColorStop(0.55, s.themeAccent);
+    fillGrad2.addColorStop(1, s.textBotColor);
+    drawStylizedText(c, s.line2Text, textCenterX, r2Y, {
+      font: '900 235px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      fill: fillGrad2,
+      strokeColor: '#ffffff',
+      strokeWidth: 28,
+      shadowBlur: 22,
+      shadowY: 12,
+    });
+    c.restore();
+
+    // 7. Far-Right Vertical 4-Character Squad Bar
+    c.save();
+    const sideGrad = c.createLinearGradient(contentW, 0, W, H);
+    sideGrad.addColorStop(0, s.themeColor);
+    sideGrad.addColorStop(1, '#26060d');
+    c.fillStyle = sideGrad;
+    c.fillRect(contentW, 0, squadW, H);
+
+    // Thin vertical highlight border
+    c.fillStyle = 'rgba(255,255,255,0.28)';
+    c.fillRect(contentW, 0, 4, H);
+
+    const slotCentersY = [150, 410, 670, 930];
+    const radius = 104;
+    const cx = contentW + squadW / 2;
+
+    s.squad.forEach((member, idx) => {
+      const cy = slotCentersY[idx];
+      // Circle backdrop
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, radius, 0, Math.PI * 2);
+      c.fillStyle = '#1b141a';
+      c.fill();
+      c.clip();
+
+      const mImg = getImageSync(member.layer.url);
+      if (mImg) {
+        drawLayerInBox(c, mImg, member.layer, cx - radius, cy - radius, radius * 2, radius * 2, true);
+      } else {
+        c.fillStyle = 'rgba(255,255,255,0.15)';
+        c.font = '700 34px "Noto Sans TC", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`隊員 ${idx + 1}`, cx, cy);
+      }
+      c.restore();
+
+      // White ring border
+      c.beginPath();
+      c.arc(cx, cy, radius, 0, Math.PI * 2);
+      c.lineWidth = 7;
+      c.strokeStyle = '#ffffff';
+      c.stroke();
+
+      // Bottom-right eidolon+LC badge (e.g., 00, 60, 21)
+      if (member.badge) {
+        drawStylizedText(c, member.badge, cx + 66, cy + 72, {
+          font: '900 72px "Noto Sans TC", sans-serif',
+          fill: '#ffffff',
+          strokeColor: '#1a050a',
+          strokeWidth: 14,
+          shadowBlur: 10,
+          shadowY: 4,
+        });
+      }
+    });
+    c.restore();
+  }
+
+  // ========================================================
+  // TEMPLATE 2: YouTube / B站 多隊分割對比風 (Reference Image 2)
+  // ========================================================
+  function renderSplit(c) {
+    const s = state.split;
+    const n = s.panelCount;
+    const colW = W / n;
+    const slant = s.diagonal ? 90 : 0;
+
+    c.fillStyle = '#090b12';
+    c.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < n; i++) {
+      const panel = s.panels[i];
+      const xLeftTop = i === 0 ? 0 : i * colW + slant / 2;
+      const xRightTop = i === n - 1 ? W : (i + 1) * colW + slant / 2;
+      const xRightBot = i === n - 1 ? W : (i + 1) * colW - slant / 2;
+      const xLeftBot = i === 0 ? 0 : i * colW - slant / 2;
+
+      c.save();
+      c.beginPath();
+      c.moveTo(xLeftTop, 0);
+      c.lineTo(xRightTop, 0);
+      c.lineTo(xRightBot, H);
+      c.lineTo(xLeftBot, H);
+      c.closePath();
+      c.clip();
+
+      // Subtle dark panel backdrop
+      const pBg = c.createLinearGradient(i * colW, 0, (i + 1) * colW, H);
+      pBg.addColorStop(0, '#1e293b');
+      pBg.addColorStop(1, '#0f172a');
+      c.fillStyle = pBg;
+      c.fillRect(0, 0, W, H);
+
+      const img = getImageSync(panel.layer.url);
+      if (img) {
+        drawLayerInBox(c, img, panel.layer, i * colW - slant, 0, colW + slant * 2, H, true);
+      } else {
+        c.fillStyle = 'rgba(255,255,255,0.22)';
+        c.font = '700 44px "Noto Sans TC", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`點擊左側素材套用分欄 ${i + 1}`, i * colW + colW / 2, H / 2);
+      }
+      c.restore();
+
+      // Divider line between panels
+      if (i > 0) {
+        c.save();
+        c.beginPath();
+        c.moveTo(xLeftTop, 0);
+        c.lineTo(xLeftBot, H);
+        c.lineWidth = s.diagonal ? 10 : 7;
+        c.strokeStyle = '#090b12';
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    // Bottom translucent dark glass caption strip
+    const stripY = 765;
+    const stripH = 240;
+    c.save();
+    const stripGrad = c.createLinearGradient(0, stripY, 0, stripY + stripH);
+    stripGrad.addColorStop(0, `rgba(12, 14, 22, ${s.stripOpacity * 0.85})`);
+    stripGrad.addColorStop(0.5, `rgba(12, 14, 22, ${s.stripOpacity})`);
+    stripGrad.addColorStop(1, `rgba(12, 14, 22, ${s.stripOpacity * 0.9})`);
+    c.fillStyle = stripGrad;
+    c.fillRect(0, stripY, W, stripH);
+
+    // Subtle top & bottom hairlines
+    c.fillStyle = 'rgba(255,255,255,0.18)';
+    c.fillRect(0, stripY, W, 3);
+    c.fillRect(0, stripY + stripH - 3, W, 3);
+
+    // Per-column bold yellow/gold caption
+    for (let i = 0; i < n; i++) {
+      const cx = i * colW + colW / 2;
+      const cap = s.panels[i].caption || '';
+      if (cap) {
+        drawStylizedText(c, cap, cx, stripY + stripH / 2 + 4, {
+          font: `900 ${s.captionSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`,
+          fill: s.captionColor,
+          strokeColor: '#0c0d14',
+          strokeWidth: 16,
+          shadowBlur: 18,
+          shadowY: 6,
+        });
+      }
+    }
+    c.restore();
+
+    // Top-center floating bold title (e.g., 4.7星啟混沌)
+    if (s.topTitle) {
+      const topGrad = c.createLinearGradient(0, 60, 0, 220);
+      topGrad.addColorStop(0, s.topColor1);
+      topGrad.addColorStop(1, s.topColor2);
+      drawStylizedText(c, s.topTitle, W / 2, 155, {
+        font: `900 ${s.topSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`,
+        fill: topGrad,
+        strokeColor: s.topStroke,
+        strokeWidth: 26,
+        shadowBlur: 24,
+        shadowColor: 'rgba(0,0,0,0.75)',
+        shadowY: 10,
+      });
+    }
+  }
+
+  // ========================================================
+  // TEMPLATE 3: 角色深度評測 / 光錐抽取指南風
+  // ========================================================
+  function renderGuide(c) {
+    const s = state.guide;
+
+    // Dramatic diagonal background
+    const bg = c.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, s.bgColor1);
+    bg.addColorStop(1, s.bgColor2);
+    c.fillStyle = bg;
+    c.fillRect(0, 0, W, H);
+
+    // Accent diagonal slash shape
+    c.save();
+    c.beginPath();
+    c.moveTo(860, 0);
+    c.lineTo(W, 0);
+    c.lineTo(W, H);
+    c.lineTo(660, H);
+    c.closePath();
+    c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    c.fill();
+    c.lineWidth = 8;
+    c.strokeStyle = s.accentColor;
+    c.stroke();
+    c.restore();
+
+    // Radial glow behind hero
+    const glow = c.createRadialGradient(500, 500, 50, 500, 500, 620);
+    glow.addColorStop(0, s.accentColor + '55');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 1200, H);
+
+    // Hero splash art on left
+    const heroImg = getImageSync(s.hero.url);
+    if (heroImg) {
+      c.save();
+      drawLayerInBox(c, heroImg, s.hero, 0, 0, 1150, H, true);
+      c.restore();
+    }
+
+    // Floating Light Cone preview card on bottom-right
+    if (s.showLc) {
+      const lcImg = getImageSync(s.lc.url);
+      c.save();
+      c.translate(1630, 690);
+      c.rotate(0.08);
+      c.shadowColor = s.accentColor;
+      c.shadowBlur = 35;
+      c.fillStyle = '#0f172a';
+      c.fillRect(-165, -230, 330, 460);
+      c.shadowBlur = 0;
+
+      c.save();
+      c.beginPath();
+      c.rect(-155, -220, 310, 440);
+      c.clip();
+      if (lcImg) {
+        drawLayerInBox(c, lcImg, s.lc, -155, -220, 310, 440, false);
+      } else {
+        c.fillStyle = 'rgba(255,255,255,0.2)';
+        c.font = '700 32px "Noto Sans TC", sans-serif';
+        c.textAlign = 'center';
+        c.fillText('光錐圖層', 0, 0);
+      }
+      c.restore();
+
+      c.lineWidth = 6;
+      c.strokeStyle = '#ffffff';
+      c.strokeRect(-165, -230, 330, 460);
+      c.restore();
+    }
+
+    // Top-left badge
+    if (s.badgeText) {
+      c.save();
+      c.fillStyle = s.accentColor;
+      c.beginPath();
+      c.roundRect(54, 48, 360, 84, 16);
+      c.fill();
+      c.fillStyle = '#0b0e17';
+      c.font = '900 44px "Noto Sans TC", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(s.badgeText, 234, 92);
+      c.restore();
+    }
+
+    // Right-side bold tilted hook typography
+    c.save();
+    c.translate(1280, 330);
+    c.rotate(-0.04);
+    drawStylizedText(c, s.line1, 0, -40, {
+      font: '900 185px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      fill: s.line1Color,
+      strokeColor: '#0b0e17',
+      strokeWidth: 26,
+      shadowBlur: 24,
+      shadowY: 12,
+    });
+    drawStylizedText(c, s.line2, 0, 155, {
+      font: '900 128px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      fill: s.line2Color,
+      strokeColor: '#0b0e17',
+      strokeWidth: 22,
+      shadowBlur: 20,
+      shadowY: 10,
+    });
+    c.restore();
+
+    // Bottom sub-tag pill
+    if (s.subTag) {
+      c.save();
+      c.fillStyle = 'rgba(11, 14, 23, 0.85)';
+      c.beginPath();
+      c.roundRect(680, 910, 740, 86, 14);
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = s.accentColor;
+      c.stroke();
+      c.fillStyle = '#f8fafc';
+      c.font = '700 42px "Noto Sans TC", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(s.subTag, 1050, 955);
+      c.restore();
+    }
+  }
+
+  // Platform Safe-Zone Overlay (Preview only, NEVER exported)
+  function renderSafeZone(c) {
+    if (safeZoneMode === 'none') return;
+    c.save();
+    if (safeZoneMode === 'bilibili') {
+      const grad = c.createLinearGradient(0, H - 180, 0, H);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.72)');
+      c.fillStyle = grad;
+      c.fillRect(0, H - 180, W, 180);
+
+      c.fillStyle = '#ffffff';
+      c.font = '700 48px "Noto Sans TC", sans-serif';
+      c.textAlign = 'left';
+      c.fillText('▷ 12.6萬     ▤ 328', 48, H - 46);
+      c.textAlign = 'right';
+      c.fillText('05:32', W - 48, H - 46);
+    } else if (safeZoneMode === 'youtube') {
+      c.fillStyle = 'rgba(0,0,0,0.82)';
+      c.beginPath();
+      c.roundRect(W - 220, H - 108, 178, 74, 14);
+      c.fill();
+      c.fillStyle = '#ffffff';
+      c.font = '700 46px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('17:36', W - 131, H - 70);
+    }
+    c.restore();
+  }
+
+  function renderToContext(targetCtx, includeOverlay = true) {
+    targetCtx.clearRect(0, 0, W, H);
+    if (currentTemplate === 'zeroT') renderZeroT(targetCtx);
+    else if (currentTemplate === 'split') renderSplit(targetCtx);
+    else renderGuide(targetCtx);
+
+    if (includeOverlay) renderSafeZone(targetCtx);
+  }
+
+  function render() {
+    renderToContext(ctx, true);
+    miniCtx.clearRect(0, 0, 320, 180);
+    miniCtx.drawImage(canvas, 0, 0, 320, 180);
+  }
+
+  // ========================================================
+  // Slot Management
+  // ========================================================
+  function getSlotsForTemplate() {
+    if (currentTemplate === 'zeroT') {
+      return [
+        { key: 'hero', label: '左側主角色', get: () => state.zeroT.hero },
+        { key: 'boss', label: '背景 Boss 圖', get: () => state.zeroT.boss },
+        { key: 'squad0', label: '隊員 1 頭像', get: () => state.zeroT.squad[0].layer },
+        { key: 'squad1', label: '隊員 2 頭像', get: () => state.zeroT.squad[1].layer },
+        { key: 'squad2', label: '隊員 3 頭像', get: () => state.zeroT.squad[2].layer },
+        { key: 'squad3', label: '隊員 4 頭像', get: () => state.zeroT.squad[3].layer },
+      ];
+    }
+    if (currentTemplate === 'split') {
+      const arr = [];
+      for (let i = 0; i < state.split.panelCount; i++) {
+        arr.push({ key: `panel${i}`, label: `分欄 ${i + 1}`, get: () => state.split.panels[i].layer });
+      }
+      return arr;
+    }
+    return [
+      { key: 'hero', label: '主角色立繪', get: () => state.guide.hero },
+      { key: 'lc', label: '光錐卡片', get: () => state.guide.lc },
+    ];
+  }
+
+  function getActiveSlot() {
+    const slots = getSlotsForTemplate();
+    return slots.find(s => s.key === activeSlotKey) || slots[0];
+  }
+
+  function renderSlotBar() {
+    const slots = getSlotsForTemplate();
+    if (!slots.some(s => s.key === activeSlotKey)) {
+      activeSlotKey = slots[0].key;
+    }
+    const bar = document.getElementById('slotBar');
+    bar.innerHTML = slots.map(s => `
+      <button class="slot-chip ${s.key === activeSlotKey ? 'active' : ''}" data-slot="${s.key}">
+        ${s.label}
+      </button>
+    `).join('');
+
+    bar.querySelectorAll('.slot-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeSlotKey = btn.dataset.slot;
+        renderSlotBar();
+        syncTransformSliders();
+      });
+    });
+
+    const cur = getActiveSlot();
+    document.getElementById('activeSlotLabel').textContent = cur.label;
+    document.getElementById('transformSlotName').textContent = cur.label;
+    syncTransformSliders();
+  }
+
+  function syncTransformSliders() {
+    const layer = getActiveSlot().get();
+    document.getElementById('slotScale').value = layer.scale;
+    document.getElementById('slotScaleVal').textContent = `${Math.round(layer.scale * 100)}%`;
+    document.getElementById('slotX').value = layer.x;
+    document.getElementById('slotXVal').textContent = Math.round(layer.x);
+    document.getElementById('slotY').value = layer.y;
+    document.getElementById('slotYVal').textContent = Math.round(layer.y);
+  }
+
+  // ========================================================
+  // Right Inspector UI
+  // ========================================================
+  function renderInspector() {
+    const body = document.getElementById('inspectorBody');
+    const titleEl = document.getElementById('inspectorTitle');
+
+    if (currentTemplate === 'zeroT') {
+      titleEl.textContent = '0T / 低金攻略風設定';
+      const s = state.zeroT;
+      body.innerHTML = `
+        <div class="section-card">
+          <h3>快速主題配色</h3>
+          <div class="preset-swatches">
+            ${ZEROT_PRESETS.map((p, i) => `
+              <button class="swatch-btn" data-preset="${i}" style="background:linear-gradient(135deg,${p.themeAccent},${p.themeColor})">${p.name}</button>
+            `).join('')}
+          </div>
+          <div class="field-row-3">
+            <div class="field"><label>側欄主色</label><input type="color" id="ztTheme" value="${s.themeColor}"></div>
+            <div class="field"><label>字體亮色</label><input type="color" id="ztTopCol" value="${s.textTopColor}"></div>
+            <div class="field"><label>字體深色</label><input type="color" id="ztBotCol" value="${s.textBotColor}"></div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h3>中央核心大字</h3>
+          <div class="field-row-3">
+            <div class="field"><label>超大數字</label><input type="text" id="ztL1Big" value="${s.line1Big}"></div>
+            <div class="field"><label>第一行主字</label><input type="text" id="ztL1Main" value="${s.line1Main}"></div>
+            <div class="field"><label>第一行副字</label><input type="text" id="ztL1Sub" value="${s.line1Sub}"></div>
+          </div>
+          <div class="field"><label>第二行震撼大字（如：無凹 0T / 滿星速通）</label><input type="text" id="ztL2" value="${s.line2Text}"></div>
+        </div>
+
+        <div class="section-card">
+          <h3>右側 4 人隊伍星魂配置</h3>
+          ${s.squad.map((m, i) => `
+            <div class="squad-row">
+              <button class="squad-pick ${activeSlotKey === 'squad' + i ? 'active' : ''}" data-squad="${i}">
+                <span>隊員 ${i + 1}：點此選左側頭像</span>
+                <span>✎</span>
+              </button>
+              <input type="text" class="squad-badge-input" data-squad="${i}" value="${m.badge}" placeholder="00" title="星魂+疊影 (例: 21, 00, 65)" style="background:#0b0e17;border:1px solid #2a3450;color:#fff;padding:5px 8px;border-radius:6px;text-align:center;font-weight:800;">
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-card">
+          <h3>底部關卡與 Boss 橫幅</h3>
+          <div class="field-row">
+            <div class="field"><label>模式名稱</label><input type="text" id="ztMode1" value="${s.modeLine1}"></div>
+            <div class="field"><label>期數副標</label><input type="text" id="ztMode2" value="${s.modeLine2}"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>版本號</label><input type="text" id="ztVer" value="${s.modeVer}"></div>
+            <div class="field"><label>Boss / 關卡大字</label><input type="text" id="ztBoss" value="${s.bossName}"></div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h3>左側英文裝飾與背景 Boss 透明度</h3>
+          <div class="field-row">
+            <div class="field"><label>垂直大英文</label><input type="text" id="ztEnBig" value="${s.enBig}"></div>
+            <div class="field"><label>色帶副英文</label><input type="text" id="ztEnSub" value="${s.enSub}"></div>
+          </div>
+          <div class="slider-row">
+            <label>Boss透明</label>
+            <input type="range" id="ztBossOp" min="0" max="1" step="0.02" value="${s.bossOpacity}">
+            <span>${Math.round(s.bossOpacity * 100)}%</span>
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll('.swatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = ZEROT_PRESETS[Number(btn.dataset.preset)];
+          Object.assign(state.zeroT, p);
+          renderInspector();
+          render();
+        });
+      });
+
+      const bind = (id, key, isNum = false) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+          state.zeroT[key] = isNum ? Number(el.value) : el.value;
+          if (id === 'ztBossOp') el.nextElementSibling.textContent = `${Math.round(el.value * 100)}%`;
+          render();
+        });
+      };
+      bind('ztTheme', 'themeColor');
+      bind('ztTopCol', 'textTopColor');
+      bind('ztBotCol', 'textBotColor');
+      bind('ztL1Big', 'line1Big');
+      bind('ztL1Main', 'line1Main');
+      bind('ztL1Sub', 'line1Sub');
+      bind('ztL2', 'line2Text');
+      bind('ztMode1', 'modeLine1');
+      bind('ztMode2', 'modeLine2');
+      bind('ztVer', 'modeVer');
+      bind('ztBoss', 'bossName');
+      bind('ztEnBig', 'enBig');
+      bind('ztEnSub', 'enSub');
+      bind('ztBossOp', 'bossOpacity', true);
+
+      body.querySelectorAll('.squad-pick').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeSlotKey = 'squad' + btn.dataset.squad;
+          renderSlotBar();
+          renderInspector();
+        });
+      });
+      body.querySelectorAll('.squad-badge-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          state.zeroT.squad[Number(inp.dataset.squad)].badge = inp.value;
+          render();
+        });
+      });
+    } else if (currentTemplate === 'split') {
+      titleEl.textContent = '多隊分割對比風設定';
+      const s = state.split;
+      body.innerHTML = `
+        <div class="section-card">
+          <h3>分欄版型</h3>
+          <div class="field-row">
+            <div class="field">
+              <label>分欄數量</label>
+              <select id="spCount">
+                <option value="2" ${s.panelCount === 2 ? 'selected' : ''}>2 欄（上下半對比）</option>
+                <option value="3" ${s.panelCount === 3 ? 'selected' : ''}>3 欄（三隊實戰展示）</option>
+                <option value="4" ${s.panelCount === 4 ? 'selected' : ''}>4 欄（四隊合集）</option>
+              </select>
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <label class="checkbox-row">
+                <input type="checkbox" id="spDiag" ${s.diagonal ? 'checked' : ''}> 斜切動態分割線
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h3>頂部主標題</h3>
+          <div class="field"><label>標題文字（例：4.7星啟混沌）</label><input type="text" id="spTitle" value="${s.topTitle}"></div>
+          <div class="field-row-3">
+            <div class="field"><label>亮藍/主色</label><input type="color" id="spTop1" value="${s.topColor1}"></div>
+            <div class="field"><label>深色漸層</label><input type="color" id="spTop2" value="${s.topColor2}"></div>
+            <div class="field"><label>外框描邊</label><input type="color" id="spTopS" value="${s.topStroke}"></div>
+          </div>
+          <div class="slider-row">
+            <label>字體大小</label>
+            <input type="range" id="spTopSize" min="72" max="180" step="2" value="${s.topSize}">
+            <span>${s.topSize}px</span>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <h3>各分欄底部配置文字</h3>
+          ${Array.from({ length: s.panelCount }).map((_, i) => `
+            <div class="field">
+              <label>分欄 ${i + 1} 文字（例：2+1 黃泉）</label>
+              <input type="text" class="sp-cap" data-idx="${i}" value="${s.panels[i].caption}">
+            </div>
+          `).join('')}
+          <div class="field-row">
+            <div class="field"><label>底部文字顏色</label><input type="color" id="spCapCol" value="${s.captionColor}"></div>
+            <div class="field"><label>字體大小 (${s.captionSize}px)</label><input type="range" id="spCapSize" min="48" max="115" step="2" value="${s.captionSize}"></div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('spCount').addEventListener('change', (e) => {
+        state.split.panelCount = Number(e.target.value);
+        renderSlotBar();
+        renderInspector();
+        render();
+      });
+      document.getElementById('spDiag').addEventListener('change', (e) => {
+        state.split.diagonal = e.target.checked;
+        render();
+      });
+      const bindSp = (id, key, isNum = false) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          state.split[key] = isNum ? Number(el.value) : el.value;
+          if (id === 'spTopSize') el.nextElementSibling.textContent = `${el.value}px`;
+          render();
+        });
+      };
+      bindSp('spTitle', 'topTitle');
+      bindSp('spTop1', 'topColor1');
+      bindSp('spTop2', 'topColor2');
+      bindSp('spTopS', 'topStroke');
+      bindSp('spTopSize', 'topSize', true);
+      bindSp('spCapCol', 'captionColor');
+      bindSp('spCapSize', 'captionSize', true);
+
+      body.querySelectorAll('.sp-cap').forEach(inp => {
+        inp.addEventListener('input', () => {
+          state.split.panels[Number(inp.dataset.idx)].caption = inp.value;
+          render();
+        });
+      });
+    } else {
+      titleEl.textContent = '角色評測指南風設定';
+      const s = state.guide;
+      body.innerHTML = `
+        <div class="section-card">
+          <h3>主標題與標籤</h3>
+          <div class="field"><label>左上角標</label><input type="text" id="gdBadge" value="${s.badgeText}"></div>
+          <div class="field"><label>主標第一行</label><input type="text" id="gdL1" value="${s.line1}"></div>
+          <div class="field"><label>主標第二行</label><input type="text" id="gdL2" value="${s.line2}"></div>
+          <div class="field"><label>底部重點條</label><input type="text" id="gdSub" value="${s.subTag}"></div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="gdShowLc" ${s.showLc ? 'checked' : ''}> 顯示右側懸浮光錐卡片
+          </label>
+        </div>
+
+        <div class="section-card">
+          <h3>配色設定</h3>
+          <div class="field-row-3">
+            <div class="field"><label>背景深色</label><input type="color" id="gdBg1" value="${s.bgColor1}"></div>
+            <div class="field"><label>背景亮色</label><input type="color" id="gdBg2" value="${s.bgColor2}"></div>
+            <div class="field"><label>主題發光色</label><input type="color" id="gdAcc" value="${s.accentColor}"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>第一行字色</label><input type="color" id="gdL1C" value="${s.line1Color}"></div>
+            <div class="field"><label>第二行字色</label><input type="color" id="gdL2C" value="${s.line2Color}"></div>
+          </div>
+        </div>
+      `;
+
+      const bindGd = (id, key) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.guide[key] = e.target.value;
+          render();
+        });
+      };
+      bindGd('gdBadge', 'badgeText');
+      bindGd('gdL1', 'line1');
+      bindGd('gdL2', 'line2');
+      bindGd('gdSub', 'subTag');
+      bindGd('gdBg1', 'bgColor1');
+      bindGd('gdBg2', 'bgColor2');
+      bindGd('gdAcc', 'accentColor');
+      bindGd('gdL1C', 'line1Color');
+      bindGd('gdL2C', 'line2Color');
+      document.getElementById('gdShowLc').addEventListener('change', (e) => {
+        state.guide.showLc = e.target.checked;
+        render();
+      });
+    }
+  }
+
+  // ========================================================
+  // Asset Browser (Local Images — Sidebar + Full-Screen Modal)
+  // ========================================================
+  function getFilteredAssets() {
+    const q = searchQuery.trim().toLowerCase();
+    return flatAssets.filter(item => {
+      if (activeCategory !== '全部' && item.category !== activeCategory) return false;
+      if (q && !item.char.toLowerCase().includes(q) && !item.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function buildAssetCardsHtml(items) {
+    if (items.length === 0) {
+      return '<div class="empty-hint">找不到符合的素材，請試試其他關鍵字</div>';
+    }
+    return items.map(item => `
+      <div class="asset-card" data-url="${item.url}" data-char="${item.char}">
+        <img class="asset-thumb" src="${item.thumb || item.url}" loading="lazy" decoding="async" alt="${item.name}" />
+        <div class="asset-meta">
+          <div class="asset-char">${item.char}</div>
+          <div class="asset-file" title="${item.name}">${item.name.replace(/\.(png|jpg|jpeg|webp)$/i, '')}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function bindCardClicks(container, closeModalAfter = false) {
+    container.querySelectorAll('.asset-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const layer = getActiveSlot().get();
+        layer.url = card.dataset.url;
+        loadImage(layer.url).then(() => render());
+        if (closeModalAfter) {
+          document.getElementById('galleryModal').classList.remove('open');
+        }
+      });
+    });
+  }
+
+  function renderAssetGrid() {
+    const filtered = getFilteredAssets();
+    const grid = document.getElementById('assetGrid');
+    grid.innerHTML = buildAssetCardsHtml(filtered);
+    bindCardClicks(grid, false);
+
+    const modal = document.getElementById('galleryModal');
+    if (modal && modal.classList.contains('open')) {
+      const mGrid = document.getElementById('modalAssetGrid');
+      mGrid.innerHTML = buildAssetCardsHtml(filtered);
+      bindCardClicks(mGrid, true);
+    }
+  }
+
+  function findFirstAsset(charName, catPref = '立繪') {
+    const folder = allFolders.find(f => f.name === charName);
+    if (!folder) return '';
+    const match = folder.files.find(f => f.category === catPref) || folder.files[0];
+    return match ? match.url : '';
+  }
+
+  async function loadDemoDefaults() {
+    // Template 1 demo: Himeko Nova + Nikador Boss + Welt + Trailblazer + Tingyun
+    state.zeroT.hero.url = findFirstAsset('姬子•啟行', '立繪') || findFirstAsset('姬子', '立繪');
+    const bossFolder = allFolders.find(f => f.name === '_BOSS圖鑑');
+    const nikador = bossFolder?.files.find(f => f.name.includes('蠻神')) || bossFolder?.files[0];
+    state.zeroT.boss.url = nikador ? nikador.url : (findFirstAsset('萬敵', '預告圖') || findFirstAsset('白厄', '立繪'));
+    state.zeroT.squad[0].layer.url = findFirstAsset('姬子•啟行', '立繪') || findFirstAsset('姬子', '立繪');
+    state.zeroT.squad[1].layer.url = findFirstAsset('瓦爾特', '立繪');
+    state.zeroT.squad[2].layer.url = findFirstAsset('開拓者', '立繪');
+    state.zeroT.squad[3].layer.url = findFirstAsset('停雲', '立繪');
+
+    // Template 2 demo: Acheron + Jing Yuan + Evanescia
+    state.split.panels[0].layer.url = findFirstAsset('黃泉', '奇緣星魂') || findFirstAsset('黃泉', '立繪');
+    state.split.panels[1].layer.url = findFirstAsset('景元', '奇緣星魂') || findFirstAsset('景元', '立繪');
+    state.split.panels[2].layer.url = findFirstAsset('緋英', '立繪');
+    state.split.panels[3].layer.url = findFirstAsset('艾蓮', '立繪');
+
+    // Template 3 demo: Ellen + her 4.8 Light Cone
+    state.guide.hero.url = findFirstAsset('艾蓮', '立繪');
+    state.guide.lc.url = findFirstAsset('艾蓮', '光錐');
+
+    // Preload active template images
+    const urls = [
+      state.zeroT.hero.url, state.zeroT.boss.url,
+      ...state.zeroT.squad.map(x => x.layer.url),
+      ...state.split.panels.map(x => x.layer.url),
+      state.guide.hero.url, state.guide.lc.url,
+    ].filter(Boolean);
+    await Promise.all(urls.map(loadImage));
+    render();
+  }
+
+  // ========================================================
+  // Canvas Direct Drag & Wheel Zoom
+  // ========================================================
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let origX = 0;
+  let origY = 0;
+
+  canvas.addEventListener('mousedown', (e) => {
+    const layer = getActiveSlot().get();
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    origX = layer.x;
+    origY = layer.y;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleRatio = W / rect.width;
+    const layer = getActiveSlot().get();
+    layer.x = Math.max(-800, Math.min(800, origX + (e.clientX - dragStartX) * scaleRatio));
+    layer.y = Math.max(-800, Math.min(800, origY + (e.clientY - dragStartY) * scaleRatio));
+    syncTransformSliders();
+    render();
+  });
+
+  window.addEventListener('mouseup', () => { dragging = false; });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const layer = getActiveSlot().get();
+    const delta = e.deltaY < 0 ? 0.05 : -0.05;
+    layer.scale = Math.max(0.2, Math.min(3.0, +(layer.scale + delta).toFixed(2)));
+    syncTransformSliders();
+    render();
+  }, { passive: false });
+
+  // ========================================================
+  // Export PNG / JPG (Clean, without Safe-Zone Overlay)
+  // ========================================================
+  function exportImage(format) {
+    const [outW, outH] = document.getElementById('exportSizeSelect').value.split('x').map(Number);
+    const fullCanvas = document.createElement('canvas');
+    fullCanvas.width = W;
+    fullCanvas.height = H;
+    renderToContext(fullCanvas.getContext('2d'), false);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const octx = outCanvas.getContext('2d');
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(fullCanvas, 0, 0, outW, outH);
+
+    const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+    const dataUrl = outCanvas.toDataURL(mime, format === 'jpg' ? 0.94 : undefined);
+    const a = document.createElement('a');
+    const ts = new Date().toISOString().replace(/[:.T]/g, '-').slice(0, 19);
+    a.download = `HSR_Cover_${currentTemplate}_${outW}x${outH}_${ts}.${format}`;
+    a.href = dataUrl;
+    a.click();
+  }
+
+  // ========================================================
+  // Wire up controls & bootstrap
+  // ========================================================
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTemplate = btn.dataset.template;
+      renderSlotBar();
+      renderInspector();
+      render();
+    });
+  });
+
+  document.getElementById('safeZoneSelect').addEventListener('change', (e) => {
+    safeZoneMode = e.target.value;
+    render();
+  });
+
+  document.getElementById('btnExportPng').addEventListener('click', () => exportImage('png'));
+  document.getElementById('btnExportJpg').addEventListener('click', () => exportImage('jpg'));
+  document.getElementById('btnLoadDemo').addEventListener('click', () => loadDemoDefaults());
+
+  document.getElementById('assetSearch').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    const ms = document.getElementById('modalSearch');
+    if (ms) ms.value = searchQuery;
+    renderAssetGrid();
+  });
+
+  function syncCatPills(cat) {
+    activeCategory = cat;
+    document.querySelectorAll('#catPills .pill, #modalCatPills .pill').forEach(b => {
+      b.classList.toggle('active', b.dataset.cat === cat);
+    });
+    renderAssetGrid();
+  }
+
+  document.getElementById('catPills').querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => syncCatPills(btn.dataset.cat));
+  });
+  document.getElementById('modalCatPills').querySelectorAll('.pill').forEach(btn => {
+    btn.addEventListener('click', () => syncCatPills(btn.dataset.cat));
+  });
+  document.getElementById('modalSearch').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    document.getElementById('assetSearch').value = searchQuery;
+    renderAssetGrid();
+  });
+  document.getElementById('btnExpandGallery').addEventListener('click', () => {
+    document.getElementById('modalSlotLabel').textContent = getActiveSlot().label;
+    document.getElementById('galleryModal').classList.add('open');
+    renderAssetGrid();
+  });
+  document.getElementById('btnCloseGallery').addEventListener('click', () => {
+    document.getElementById('galleryModal').classList.remove('open');
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('galleryModal').classList.remove('open');
+  });
+
+  document.getElementById('customUploadInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const objUrl = URL.createObjectURL(file);
+    const layer = getActiveSlot().get();
+    layer.url = objUrl;
+    loadImage(objUrl).then(() => render());
+    e.target.value = '';
+  });
+
+  // Transform sliders
+  document.getElementById('slotScale').addEventListener('input', (e) => {
+    const layer = getActiveSlot().get();
+    layer.scale = Number(e.target.value);
+    document.getElementById('slotScaleVal').textContent = `${Math.round(layer.scale * 100)}%`;
+    render();
+  });
+  document.getElementById('slotX').addEventListener('input', (e) => {
+    const layer = getActiveSlot().get();
+    layer.x = Number(e.target.value);
+    document.getElementById('slotXVal').textContent = Math.round(layer.x);
+    render();
+  });
+  document.getElementById('slotY').addEventListener('input', (e) => {
+    const layer = getActiveSlot().get();
+    layer.y = Number(e.target.value);
+    document.getElementById('slotYVal').textContent = Math.round(layer.y);
+    render();
+  });
+
+  document.getElementById('btnResetSlot').addEventListener('click', () => {
+    const layer = getActiveSlot().get();
+    layer.scale = 1;
+    layer.x = 0;
+    layer.y = 0;
+    syncTransformSliders();
+    render();
+  });
+
+  document.getElementById('btnClearSlot').addEventListener('click', () => {
+    const layer = getActiveSlot().get();
+    layer.url = '';
+    render();
+  });
+
+  async function init() {
+    renderSlotBar();
+    renderInspector();
+    render();
+
+    try {
+      const res = await fetch('./assets.json');
+      const data = await res.json();
+      allFolders = data.folders || [];
+      flatAssets = [];
+      for (const f of allFolders) {
+        for (const file of f.files) {
+          flatAssets.push({ char: f.name, ...file });
+        }
+      }
+      document.getElementById('assetCountBadge').textContent = `${flatAssets.length} 張`;
+      renderAssetGrid();
+      await loadDemoDefaults();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => render());
+      }
+    } catch (err) {
+      document.getElementById('assetGrid').innerHTML = `<div class="empty-hint">讀取素材失敗：${err.message}</div>`;
+    }
+  }
+
+  init();
+})();
