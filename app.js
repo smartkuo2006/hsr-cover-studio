@@ -101,6 +101,7 @@
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
       img.onload = () => {
         imageCache.set(url, img);
         resolve(img);
@@ -1064,7 +1065,7 @@
     }
     return items.map(item => `
       <div class="asset-card" data-url="${item.url}" data-char="${item.char}">
-        <img class="asset-thumb" src="${item.thumb || item.url}" loading="lazy" decoding="async" alt="${item.name}" />
+        <img class="asset-thumb" src="${item.thumb || item.url}" referrerpolicy="no-referrer" loading="lazy" decoding="async" alt="${item.name}" />
         <div class="asset-meta">
           <div class="asset-char">${item.char}</div>
           <div class="asset-file" title="${item.name}">${item.name.replace(/\.(png|jpg|jpeg|webp)$/i, '')}</div>
