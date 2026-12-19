@@ -1332,7 +1332,7 @@
     render();
 
     try {
-      const res = await fetch('./assets.json');
+      const res = await fetch('./assets.json?v=20261220', { cache: 'no-store' });
       const data = await res.json();
       allFolders = data.folders || [];
       flatAssets = [];
