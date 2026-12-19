@@ -1,3 +1,18 @@
+@font-face {
+  font-family: 'SmileySans';
+  src: url('./fonts/SmileySans-Oblique.ttf.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'OpenHuninn';
+  src: url('./fonts/jf-openhuninn-2.1.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg-deep: #0b0e17;
   --bg-panel: #131826;

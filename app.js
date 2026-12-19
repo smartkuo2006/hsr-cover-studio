@@ -14,7 +14,12 @@
   let searchQuery = '';
   let currentTemplate = 'zeroT'; // 'zeroT' | 'split' | 'guide'
   let safeZoneMode = 'none'; // 'none' | 'bilibili' | 'youtube'
+  let activeFont = 'Noto Sans TC';
   let activeSlotKey = 'hero';
+
+  function fontStack(weight, sizePx, fallback = '"Noto Sans TC", "Microsoft JhengHei", sans-serif') {
+    return `${weight} ${sizePx}px "${activeFont}", ${fallback}`;
+  }
 
   const imageCache = new Map();
 
@@ -308,9 +313,9 @@
 
     // Measure Row 1 parts to center nicely
     c.save();
-    const fBig = '900 390px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-    const fMain = '900 220px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-    const fSub = '900 132px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    const fBig = fontStack(900, 390);
+    const fMain = fontStack(900, 220);
+    const fSub = fontStack(900, 132);
 
     c.font = fBig;
     const wBig = s.line1Big ? c.measureText(s.line1Big).width : 0;
@@ -367,7 +372,7 @@
     fillGrad2.addColorStop(0.55, s.themeAccent);
     fillGrad2.addColorStop(1, s.textBotColor);
     drawStylizedText(c, s.line2Text, textCenterX, r2Y, {
-      font: '900 235px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      font: fontStack(900, 235),
       fill: fillGrad2,
       strokeColor: '#ffffff',
       strokeWidth: 28,
@@ -518,7 +523,7 @@
       const cap = s.panels[i].caption || '';
       if (cap) {
         drawStylizedText(c, cap, cx, stripY + stripH / 2 + 4, {
-          font: `900 ${s.captionSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`,
+          font: fontStack(900, s.captionSize),
           fill: s.captionColor,
           strokeColor: '#0c0d14',
           strokeWidth: 16,
@@ -535,7 +540,7 @@
       topGrad.addColorStop(0, s.topColor1);
       topGrad.addColorStop(1, s.topColor2);
       drawStylizedText(c, s.topTitle, W / 2, 155, {
-        font: `900 ${s.topSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`,
+        font: fontStack(900, s.topSize),
         fill: topGrad,
         strokeColor: s.topStroke,
         strokeWidth: 26,
@@ -641,7 +646,7 @@
     c.translate(1280, 330);
     c.rotate(-0.04);
     drawStylizedText(c, s.line1, 0, -40, {
-      font: '900 185px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      font: fontStack(900, 185),
       fill: s.line1Color,
       strokeColor: '#0b0e17',
       strokeWidth: 26,
@@ -649,7 +654,7 @@
       shadowY: 12,
     });
     drawStylizedText(c, s.line2, 0, 155, {
-      font: '900 128px "Noto Sans TC", "Microsoft JhengHei", sans-serif',
+      font: fontStack(900, 128),
       fill: s.line2Color,
       strokeColor: '#0b0e17',
       strokeWidth: 22,
@@ -1219,6 +1224,14 @@
       renderInspector();
       render();
     });
+  });
+
+  document.getElementById('fontFamilySelect').addEventListener('change', async (e) => {
+    activeFont = e.target.value;
+    if (document.fonts && document.fonts.load) {
+      try { await document.fonts.load(`900 72px "${activeFont}"`); } catch (_) {}
+    }
+    render();
   });
 
   document.getElementById('safeZoneSelect').addEventListener('change', (e) => {
