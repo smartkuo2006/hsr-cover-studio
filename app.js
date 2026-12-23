@@ -44,6 +44,8 @@
       modeLine2: '漆黑殘響',
       modeVer: 'ver4.7',
       bossName: '天譴之矛',
+      mainTextScale: 1.0,
+      bossFontSize: 132,
       themeColor: '#6b1020',
       themeAccent: '#b81d38',
       textTopColor: '#9e1b32',
@@ -297,35 +299,61 @@
     c.fillStyle = '#c8a696';
     c.fillText(s.modeVer, barX + 355, barY + 215);
 
-    // Large Boss / Stage name
+    // Large Boss / Stage name (auto-fit so 5+ chars never clip into squad bar)
+    const bossX = barX + 380;
+    const bossMaxW = contentW - bossX - 28;
+    let bossSize = s.bossFontSize || 132;
     c.textAlign = 'left';
-    c.font = '900 132px "Noto Serif TC", serif';
-    const bossGrad = c.createLinearGradient(0, barY + 40, 0, barY + 210);
+    c.textBaseline = 'middle';
+    c.font = `900 ${bossSize}px "Noto Serif TC", serif`;
+    const measuredBossW = c.measureText(s.bossName).width;
+    if (measuredBossW > bossMaxW && measuredBossW > 0) {
+      bossSize = Math.max(44, Math.floor(bossSize * (bossMaxW / measuredBossW)));
+      c.font = `900 ${bossSize}px "Noto Serif TC", serif`;
+    }
+    const bossGrad = c.createLinearGradient(0, barY + 50, 0, barY + 210);
     bossGrad.addColorStop(0, '#fff7ed');
     bossGrad.addColorStop(1, '#d6b49c');
     c.fillStyle = bossGrad;
-    c.fillText(s.bossName, barX + 380, barY + 165);
+    c.fillText(s.bossName, bossX, barY + 135);
     c.restore();
 
-    // 6. Center Hero Typography (Row 1: Big Number + Main + Sub, Row 2: 0T Hook)
-    const textCenterX = 1175;
+    // 6. Center Hero Typography (Row 1: Big Number + Main + Sub, Row 2: 0T Hook) with Auto-Fit
+    const textAreaLeft = 695;
+    const textAreaRight = contentW - 30;
+    const textMaxW = textAreaRight - textAreaLeft;
+    const textCenterX = (textAreaLeft + textAreaRight) / 2;
     const r1Y = 325;
+    const mScale = s.mainTextScale || 1.0;
 
-    // Measure Row 1 parts to center nicely
+    // Measure Row 1 parts and auto-fit within safe width
     c.save();
-    const fBig = fontStack(900, 390);
-    const fMain = fontStack(900, 220);
-    const fSub = fontStack(900, 132);
+    let szBig = Math.round(390 * mScale);
+    let szMain = Math.round(220 * mScale);
+    let szSub = Math.round(132 * mScale);
 
-    c.font = fBig;
-    const wBig = s.line1Big ? c.measureText(s.line1Big).width : 0;
-    c.font = fMain;
-    const wMain = s.line1Main ? c.measureText(s.line1Main).width : 0;
-    c.font = fSub;
-    const wSub = s.line1Sub ? c.measureText(s.line1Sub).width : 0;
+    const measureRow1 = (sb, sm, ss) => {
+      c.font = fontStack(900, sb);
+      const wb = s.line1Big ? c.measureText(s.line1Big).width : 0;
+      c.font = fontStack(900, sm);
+      const wm = s.line1Main ? c.measureText(s.line1Main).width : 0;
+      c.font = fontStack(900, ss);
+      const ws = s.line1Sub ? c.measureText(s.line1Sub).width : 0;
+      return { wb, wm, ws, total: wb + wm + ws + (wb ? 8 : 0) + (ws ? 10 : 0) };
+    };
+    let m1 = measureRow1(szBig, szMain, szSub);
+    if (m1.total > textMaxW && m1.total > 0) {
+      const ratio = textMaxW / m1.total;
+      szBig = Math.max(80, Math.floor(szBig * ratio));
+      szMain = Math.max(60, Math.floor(szMain * ratio));
+      szSub = Math.max(44, Math.floor(szSub * ratio));
+      m1 = measureRow1(szBig, szMain, szSub);
+    }
 
-    const totalW1 = wBig + wMain + wSub + (wBig ? 8 : 0) + (wSub ? 10 : 0);
-    let curX = textCenterX - totalW1 / 2;
+    const fBig = fontStack(900, szBig);
+    const fMain = fontStack(900, szMain);
+    const fSub = fontStack(900, szSub);
+    let curX = textCenterX - m1.total / 2;
 
     const fillGrad1 = c.createLinearGradient(0, r1Y - 190, 0, r1Y + 160);
     fillGrad1.addColorStop(0, s.textTopColor);
@@ -333,49 +361,55 @@
     fillGrad1.addColorStop(1, s.textBotColor);
 
     if (s.line1Big) {
-      drawStylizedText(c, s.line1Big, curX + wBig / 2, r1Y - 15, {
+      drawStylizedText(c, s.line1Big, curX + m1.wb / 2, r1Y - 15, {
         font: fBig,
         fill: fillGrad1,
         strokeColor: '#ffffff',
-        strokeWidth: 28,
+        strokeWidth: Math.max(14, Math.round(szBig * 0.072)),
         shadowBlur: 22,
         shadowY: 10,
       });
-      curX += wBig + 8;
+      curX += m1.wb + 8;
     }
     if (s.line1Main) {
-      drawStylizedText(c, s.line1Main, curX + wMain / 2, r1Y + 42, {
+      drawStylizedText(c, s.line1Main, curX + m1.wm / 2, r1Y + 42, {
         font: fMain,
         fill: fillGrad1,
         strokeColor: '#ffffff',
-        strokeWidth: 24,
+        strokeWidth: Math.max(12, Math.round(szMain * 0.11)),
         shadowBlur: 18,
         shadowY: 10,
       });
-      curX += wMain + 10;
+      curX += m1.wm + 10;
     }
     if (s.line1Sub) {
-      drawStylizedText(c, s.line1Sub, curX + wSub / 2, r1Y + 62, {
+      drawStylizedText(c, s.line1Sub, curX + m1.ws / 2, r1Y + 62, {
         font: fSub,
         fill: fillGrad1,
         strokeColor: '#ffffff',
-        strokeWidth: 20,
+        strokeWidth: Math.max(10, Math.round(szSub * 0.15)),
         shadowBlur: 16,
         shadowY: 8,
       });
     }
 
-    // Row 2: Huge 0T line
+    // Row 2: Huge 0T line (auto-fit)
     const r2Y = 635;
+    let szRow2 = Math.round(235 * mScale);
+    c.font = fontStack(900, szRow2);
+    const wRow2 = c.measureText(s.line2Text).width;
+    if (wRow2 > textMaxW && wRow2 > 0) {
+      szRow2 = Math.max(64, Math.floor(szRow2 * (textMaxW / wRow2)));
+    }
     const fillGrad2 = c.createLinearGradient(0, r2Y - 130, 0, r2Y + 130);
     fillGrad2.addColorStop(0, s.textTopColor);
     fillGrad2.addColorStop(0.55, s.themeAccent);
     fillGrad2.addColorStop(1, s.textBotColor);
     drawStylizedText(c, s.line2Text, textCenterX, r2Y, {
-      font: fontStack(900, 235),
+      font: fontStack(900, szRow2),
       fill: fillGrad2,
       strokeColor: '#ffffff',
-      strokeWidth: 28,
+      strokeWidth: Math.max(14, Math.round(szRow2 * 0.12)),
       shadowBlur: 22,
       shadowY: 12,
     });
@@ -517,16 +551,23 @@
     c.fillRect(0, stripY, W, 3);
     c.fillRect(0, stripY + stripH - 3, W, 3);
 
-    // Per-column bold yellow/gold caption
+    // Per-column bold yellow/gold caption (auto-fit inside column width)
     for (let i = 0; i < n; i++) {
       const cx = i * colW + colW / 2;
       const cap = s.panels[i].caption || '';
       if (cap) {
+        let capSz = s.captionSize;
+        c.font = fontStack(900, capSz);
+        const mw = c.measureText(cap).width;
+        const maxColW = colW - 44;
+        if (mw > maxColW && mw > 0) {
+          capSz = Math.max(32, Math.floor(capSz * (maxColW / mw)));
+        }
         drawStylizedText(c, cap, cx, stripY + stripH / 2 + 4, {
-          font: fontStack(900, s.captionSize),
+          font: fontStack(900, capSz),
           fill: s.captionColor,
           strokeColor: '#0c0d14',
-          strokeWidth: 16,
+          strokeWidth: Math.max(10, Math.round(capSz * 0.2)),
           shadowBlur: 18,
           shadowY: 6,
         });
@@ -534,16 +575,22 @@
     }
     c.restore();
 
-    // Top-center floating bold title (e.g., 4.7星啟混沌)
+    // Top-center floating bold title (auto-fit within canvas width)
     if (s.topTitle) {
+      let tSz = s.topSize;
+      c.font = fontStack(900, tSz);
+      const tw = c.measureText(s.topTitle).width;
+      if (tw > W - 120 && tw > 0) {
+        tSz = Math.max(48, Math.floor(tSz * ((W - 120) / tw)));
+      }
       const topGrad = c.createLinearGradient(0, 60, 0, 220);
       topGrad.addColorStop(0, s.topColor1);
       topGrad.addColorStop(1, s.topColor2);
       drawStylizedText(c, s.topTitle, W / 2, 155, {
-        font: fontStack(900, s.topSize),
+        font: fontStack(900, tSz),
         fill: topGrad,
         strokeColor: s.topStroke,
-        strokeWidth: 26,
+        strokeWidth: Math.max(14, Math.round(tSz * 0.2)),
         shadowBlur: 24,
         shadowColor: 'rgba(0,0,0,0.75)',
         shadowY: 10,
@@ -829,6 +876,11 @@
             <div class="field"><label>第一行副字</label><input type="text" id="ztL1Sub" value="${s.line1Sub}"></div>
           </div>
           <div class="field"><label>第二行震撼大字（如：無凹 0T / 滿星速通）</label><input type="text" id="ztL2" value="${s.line2Text}"></div>
+          <div class="slider-row">
+            <label>大字縮放</label>
+            <input type="range" id="ztMainScale" min="0.6" max="1.35" step="0.02" value="${s.mainTextScale}">
+            <span>${Math.round(s.mainTextScale * 100)}%</span>
+          </div>
         </div>
 
         <div class="section-card">
@@ -853,6 +905,11 @@
           <div class="field-row">
             <div class="field"><label>版本號</label><input type="text" id="ztVer" value="${s.modeVer}"></div>
             <div class="field"><label>Boss / 關卡大字</label><input type="text" id="ztBoss" value="${s.bossName}"></div>
+          </div>
+          <div class="slider-row">
+            <label>Boss字級</label>
+            <input type="range" id="ztBossSize" min="56" max="150" step="2" value="${s.bossFontSize}">
+            <span>${s.bossFontSize}px</span>
           </div>
         </div>
 
@@ -884,7 +941,8 @@
         if (!el) return;
         el.addEventListener('input', () => {
           state.zeroT[key] = isNum ? Number(el.value) : el.value;
-          if (id === 'ztBossOp') el.nextElementSibling.textContent = `${Math.round(el.value * 100)}%`;
+          if (id === 'ztBossOp' || id === 'ztMainScale') el.nextElementSibling.textContent = `${Math.round(el.value * 100)}%`;
+          if (id === 'ztBossSize') el.nextElementSibling.textContent = `${el.value}px`;
           render();
         });
       };
@@ -895,10 +953,12 @@
       bind('ztL1Main', 'line1Main');
       bind('ztL1Sub', 'line1Sub');
       bind('ztL2', 'line2Text');
+      bind('ztMainScale', 'mainTextScale', true);
       bind('ztMode1', 'modeLine1');
       bind('ztMode2', 'modeLine2');
       bind('ztVer', 'modeVer');
       bind('ztBoss', 'bossName');
+      bind('ztBossSize', 'bossFontSize', true);
       bind('ztEnBig', 'enBig');
       bind('ztEnSub', 'enSub');
       bind('ztBossOp', 'bossOpacity', true);
