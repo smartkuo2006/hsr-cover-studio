@@ -101,10 +101,42 @@
     { name: '黑金典雅', themeColor: '#1f1c18', themeAccent: '#a16207', textTopColor: '#f59e0b', textBotColor: '#78350f', bgTint: '#c9bfa8' },
   ];
 
-  // Image loader with cache
-  function loadImage(url) {
-    if (!url) return Promise.resolve(null);
-    if (imageCache.has(url)) return Promise.resolve(imageCache.get(url));
+  // Image loader with in-memory cache + persistent browser Cache API
+  async function loadImage(url) {
+    if (!url) return null;
+    if (imageCache.has(url)) return imageCache.get(url);
+
+    // 1. Try persistent local browser Cache API first (skip blob: URLs)
+    if (!url.startsWith('blob:') && 'caches' in window) {
+      try {
+        const cache = await caches.open('hsr-studio-media-v1');
+        let resp = await cache.match(url);
+        if (!resp) {
+          const fetched = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' });
+          if (fetched && fetched.ok) {
+            await cache.put(url, fetched.clone());
+            resp = fetched;
+            updateCacheBadge();
+          }
+        }
+        if (resp && resp.ok) {
+          const blob = await resp.blob();
+          const objUrl = URL.createObjectURL(blob);
+          return await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              imageCache.set(url, img);
+              resolve(img);
+            };
+            img.onerror = () => resolve(null);
+            img.src = objUrl;
+          });
+        }
+      } catch (_) {
+        // Fallback to standard Image() below
+      }
+    }
+
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -820,11 +852,15 @@
 
   async function updateCacheBadge() {
     const btn = document.getElementById('btnClearCache');
-    if (!btn || !('caches' in window)) return;
+    if (!btn) return;
+    if (!('caches' in window)) {
+      btn.textContent = '💾 草稿已存';
+      return;
+    }
     try {
       const cache = await caches.open('hsr-studio-media-v1');
       const keys = await cache.keys();
-      btn.textContent = `💾 快取 ${keys.length} 項`;
+      btn.textContent = `💾 快取 ${keys.length} 圖`;
     } catch (_) {}
   }
 
@@ -1465,10 +1501,11 @@
   });
 
   async function init() {
+    updateCacheBadge();
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').then(() => {
         updateCacheBadge();
-        setInterval(updateCacheBadge, 5000);
+        setInterval(updateCacheBadge, 3000);
       }).catch(() => {});
     }
 
@@ -1486,7 +1523,7 @@
     render();
 
     try {
-      const res = await fetch('./assets.json?v=20261227', { cache: 'no-store' });
+      const res = await fetch('./assets.json?v=20261227b', { cache: 'no-store' });
       const data = await res.json();
       allFolders = data.folders || [];
       flatAssets = [];

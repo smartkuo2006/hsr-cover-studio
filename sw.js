@@ -28,12 +28,15 @@ self.addEventListener('fetch', (event) => {
   if (isMediaOrFont(url)) {
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
-        const cached = await cache.match(event.request);
+        const cached = await cache.match(event.request.url);
         if (cached) return cached;
         try {
-          const resp = await fetch(event.request);
-          if (resp && (resp.ok || resp.type === 'opaque')) {
-            cache.put(event.request, resp.clone()).catch(() => {});
+          const fetchOpts = url.hostname.includes('static.wikia.nocookie.net')
+            ? { mode: 'cors', referrerPolicy: 'no-referrer' }
+            : {};
+          const resp = await fetch(event.request.url, fetchOpts);
+          if (resp && resp.ok) {
+            cache.put(event.request.url, resp.clone()).catch(() => {});
           }
           return resp;
         } catch (err) {
