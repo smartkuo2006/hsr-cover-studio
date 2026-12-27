@@ -101,10 +101,77 @@
     { name: '黑金典雅', themeColor: '#1f1c18', themeAccent: '#a16207', textTopColor: '#f59e0b', textBotColor: '#78350f', bgTint: '#c9bfa8' },
   ];
 
-  // Image loader with in-memory cache + persistent browser Cache API
+  // IndexedDB helper for persisting custom uploaded images across reloads
+  const IDB_NAME = 'hsr_cover_studio_uploads';
+  const IDB_STORE = 'blobs';
+
+  function openUploadDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPutBlob(key, blob) {
+    const db = await openUploadDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(blob, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function idbGetBlob(key) {
+    const db = await openUploadDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbClearAll() {
+    const db = await openUploadDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // Image loader with in-memory cache + IndexedDB (custom uploads) + Cache API (online images)
   async function loadImage(url) {
     if (!url) return null;
     if (imageCache.has(url)) return imageCache.get(url);
+
+    // 0. Custom uploaded image stored in IndexedDB
+    if (url.startsWith('idb://')) {
+      try {
+        const blob = await idbGetBlob(url);
+        if (!blob) return null;
+        const objUrl = URL.createObjectURL(blob);
+        return await new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            imageCache.set(url, img);
+            resolve(img);
+          };
+          img.onerror = () => resolve(null);
+          img.src = objUrl;
+        });
+      } catch (_) {
+        return null;
+      }
+    }
 
     // 1. Try persistent local browser Cache API first (skip blob: URLs)
     if (!url.startsWith('blob:') && 'caches' in window) {
@@ -804,32 +871,25 @@
   const DRAFT_KEY = 'hsr_cover_studio_draft_v1';
   let saveTimer = null;
 
+  function saveDraftNow() {
+    try {
+      const cleanState = JSON.parse(JSON.stringify(state));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        currentTemplate,
+        activeFont,
+        safeZoneMode,
+        state: cleanState,
+      }));
+    } catch (_) {}
+  }
+
   function scheduleSaveDraft() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try {
-        const cleanState = JSON.parse(JSON.stringify(state));
-        // Strip temporary blob: URLs that won't survive page reload
-        const stripBlob = (obj) => {
-          if (!obj || typeof obj !== 'object') return;
-          for (const k of Object.keys(obj)) {
-            if (k === 'url' && typeof obj[k] === 'string' && obj[k].startsWith('blob:')) {
-              obj[k] = '';
-            } else if (typeof obj[k] === 'object') {
-              stripBlob(obj[k]);
-            }
-          }
-        };
-        stripBlob(cleanState);
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({
-          currentTemplate,
-          activeFont,
-          safeZoneMode,
-          state: cleanState,
-        }));
-      } catch (_) {}
-    }, 300);
+    saveTimer = setTimeout(saveDraftNow, 120);
   }
+
+  window.addEventListener('beforeunload', saveDraftNow);
+  window.addEventListener('pagehide', saveDraftNow);
 
   function restoreDraft() {
     try {
@@ -1240,6 +1300,7 @@
       card.addEventListener('click', () => {
         const layer = getActiveSlot().get();
         layer.url = card.dataset.url;
+        saveDraftNow();
         loadImage(layer.url).then(() => render());
         if (closeModalAfter) {
           document.getElementById('galleryModal').classList.remove('open');
@@ -1437,13 +1498,23 @@
     if (e.key === 'Escape') document.getElementById('galleryModal').classList.remove('open');
   });
 
-  document.getElementById('customUploadInput').addEventListener('change', (e) => {
+  document.getElementById('customUploadInput').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const objUrl = URL.createObjectURL(file);
-    const layer = getActiveSlot().get();
-    layer.url = objUrl;
-    loadImage(objUrl).then(() => render());
+    const idbKey = `idb://upload_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    try {
+      await idbPutBlob(idbKey, file);
+      const layer = getActiveSlot().get();
+      layer.url = idbKey;
+      saveDraftNow();
+      await loadImage(idbKey);
+      render();
+    } catch (_) {
+      const objUrl = URL.createObjectURL(file);
+      const layer = getActiveSlot().get();
+      layer.url = objUrl;
+      loadImage(objUrl).then(() => render());
+    }
     e.target.value = '';
   });
 
@@ -1483,9 +1554,10 @@
   });
 
   document.getElementById('btnClearCache').addEventListener('click', async () => {
-    if (!confirm('要清除本機瀏覽器的圖片快取與已保存的封面草稿嗎？')) return;
+    if (!confirm('要清除本機瀏覽器的圖片快取、自訂上傳圖與已保存的封面草稿嗎？')) return;
     try {
       localStorage.removeItem(DRAFT_KEY);
+      await idbClearAll().catch(() => {});
       if ('caches' in window) {
         const names = await caches.keys();
         await Promise.all(names.map(n => caches.delete(n)));
@@ -1499,6 +1571,17 @@
       alert('清除失敗：' + e.message);
     }
   });
+
+  function collectAllStateUrls() {
+    return [
+      state.zeroT.hero.url,
+      state.zeroT.boss.url,
+      ...state.zeroT.squad.map(x => x.layer.url),
+      ...state.split.panels.map(x => x.layer.url),
+      state.guide.hero.url,
+      state.guide.lc.url,
+    ].filter(Boolean);
+  }
 
   async function init() {
     updateCacheBadge();
@@ -1520,6 +1603,9 @@
 
     renderSlotBar();
     renderInspector();
+    if (hadDraft) {
+      await Promise.all(collectAllStateUrls().map(loadImage));
+    }
     render();
 
     try {
@@ -1537,6 +1623,7 @@
       if (!hadDraft) {
         await loadDemoDefaults();
       } else {
+        await Promise.all(collectAllStateUrls().map(loadImage));
         render();
       }
       if (document.fonts && document.fonts.ready) {
