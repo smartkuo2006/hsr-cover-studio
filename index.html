@@ -7,7 +7,7 @@
   <title>崩鐵封面製作工坊 — HSR Cover Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Dela+Gothic+One&family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Dela+Gothic+One&family=DotGothic16&family=Kaisei+Decol:wght@700&family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@700;900&family=Noto+Serif+TC:wght@700;900&family=Potta+One&family=Rampart+One&family=Reggae+One&family=Yuji+Mai&family=Yuji+Syuku&family=Zen+Maru+Gothic:wght@900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -33,14 +33,23 @@
     </div>
 
     <div class="topbar-actions">
-      <select id="fontFamilySelect" class="select-compact" title="切換 GitHub 開源免費商用主字體（SIL OFL 1.1）">
+      <select id="fontFamilySelect" class="select-compact" title="切換 14 套開源免費商用字體（SIL OFL 1.1）">
         <option value="Noto Sans TC">字體：思源黑體（超粗標題）</option>
         <option value="SmileySans">字體：得意黑 Smiley Sans（B站爆款）</option>
         <option value="Noto Serif TC">字體：思源宋體（典雅威嚴）</option>
         <option value="Dela Gothic One">字體：Dela Gothic（重磅動漫黑）</option>
+        <option value="Reggae One">字體：Reggae One（熱血雷鬼衝擊）</option>
+        <option value="Rampart One">字體：Rampart One（漫畫立體字）</option>
+        <option value="Yuji Mai">字體：Yuji Mai（豪邁毛筆行書）</option>
+        <option value="Yuji Syuku">字體：Yuji Syuku（仙舟水墨書法）</option>
+        <option value="Kaisei Decol">字體：Kaisei Decol（裝飾明朝）</option>
+        <option value="DotGothic16">字體：DotGothic16（銀狼像素點陣）</option>
+        <option value="Zen Maru Gothic">字體：Zen Maru（超粗現代圓體）</option>
         <option value="OpenHuninn">字體：jf open 粉圓（可愛圓體）</option>
+        <option value="Potta One">字體：Potta One（軟萌手繪粗體）</option>
         <option value="LXGW WenKai TC">字體：霞鶩文楷（劇情文藝）</option>
       </select>
+      <button id="btnClearCache" class="btn-small" title="圖片與草稿會自動快取於本機瀏覽器，點擊可清除快取">💾 本機快取</button>
       <select id="safeZoneSelect" class="select-compact" title="平台介面安全區預覽（不會輸出到成圖）">
         <option value="none">遮罩預覽：關閉</option>
         <option value="bilibili">預覽 B站時長與數據條</option>

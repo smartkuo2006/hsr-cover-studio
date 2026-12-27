@@ -769,10 +769,70 @@
     if (includeOverlay) renderSafeZone(targetCtx);
   }
 
+  const DRAFT_KEY = 'hsr_cover_studio_draft_v1';
+  let saveTimer = null;
+
+  function scheduleSaveDraft() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        const cleanState = JSON.parse(JSON.stringify(state));
+        // Strip temporary blob: URLs that won't survive page reload
+        const stripBlob = (obj) => {
+          if (!obj || typeof obj !== 'object') return;
+          for (const k of Object.keys(obj)) {
+            if (k === 'url' && typeof obj[k] === 'string' && obj[k].startsWith('blob:')) {
+              obj[k] = '';
+            } else if (typeof obj[k] === 'object') {
+              stripBlob(obj[k]);
+            }
+          }
+        };
+        stripBlob(cleanState);
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          currentTemplate,
+          activeFont,
+          safeZoneMode,
+          state: cleanState,
+        }));
+      } catch (_) {}
+    }, 300);
+  }
+
+  function restoreDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      if (saved.currentTemplate && state[saved.currentTemplate]) currentTemplate = saved.currentTemplate;
+      if (saved.activeFont) activeFont = saved.activeFont;
+      if (saved.safeZoneMode) safeZoneMode = saved.safeZoneMode;
+      if (saved.state) {
+        if (saved.state.zeroT) Object.assign(state.zeroT, saved.state.zeroT);
+        if (saved.state.split) Object.assign(state.split, saved.state.split);
+        if (saved.state.guide) Object.assign(state.guide, saved.state.guide);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function updateCacheBadge() {
+    const btn = document.getElementById('btnClearCache');
+    if (!btn || !('caches' in window)) return;
+    try {
+      const cache = await caches.open('hsr-studio-media-v1');
+      const keys = await cache.keys();
+      btn.textContent = `💾 快取 ${keys.length} 項`;
+    } catch (_) {}
+  }
+
   function render() {
     renderToContext(ctx, true);
     miniCtx.clearRect(0, 0, 320, 180);
     miniCtx.drawImage(canvas, 0, 0, 320, 180);
+    scheduleSaveDraft();
   }
 
   // ========================================================
@@ -1386,13 +1446,47 @@
     render();
   });
 
+  document.getElementById('btnClearCache').addEventListener('click', async () => {
+    if (!confirm('要清除本機瀏覽器的圖片快取與已保存的封面草稿嗎？')) return;
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(names.map(n => caches.delete(n)));
+      }
+      await loadDemoDefaults();
+      renderSlotBar();
+      renderInspector();
+      updateCacheBadge();
+      alert('已清除本機快取與草稿！');
+    } catch (e) {
+      alert('清除失敗：' + e.message);
+    }
+  });
+
   async function init() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(() => {
+        updateCacheBadge();
+        setInterval(updateCacheBadge, 5000);
+      }).catch(() => {});
+    }
+
+    const hadDraft = restoreDraft();
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.template === currentTemplate);
+    });
+    const fontSel = document.getElementById('fontFamilySelect');
+    if (fontSel) fontSel.value = activeFont;
+    const szSel = document.getElementById('safeZoneSelect');
+    if (szSel) szSel.value = safeZoneMode;
+
     renderSlotBar();
     renderInspector();
     render();
 
     try {
-      const res = await fetch('./assets.json?v=20261223', { cache: 'no-store' });
+      const res = await fetch('./assets.json?v=20261227', { cache: 'no-store' });
       const data = await res.json();
       allFolders = data.folders || [];
       flatAssets = [];
@@ -1403,7 +1497,11 @@
       }
       document.getElementById('assetCountBadge').textContent = `${flatAssets.length} 張`;
       renderAssetGrid();
-      await loadDemoDefaults();
+      if (!hadDraft) {
+        await loadDemoDefaults();
+      } else {
+        render();
+      }
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => render());
       }
