@@ -102,7 +102,59 @@
       line1Color: '#fde047',
       line2Color: '#ffffff',
     },
+    vs: {
+      left: makeLayer('', 1.15, -40, 40),
+      right: makeLayer('', 1.15, 40, 40),
+      topTitle: '4.8 抽誰最划算？',
+      centerBadge: 'VS',
+      leftLabel: '0+1 艾蓮',
+      rightLabel: '0+1 耀嘉音',
+      leftTint: '#1d4ed8',
+      rightTint: '#be123c',
+      slashColor: '#fde047',
+      topColor1: '#ffffff',
+      topColor2: '#e2e8f0',
+      topStroke: '#0f172a',
+      labelColor: '#fde047',
+    },
+    fx: {
+      vignette: 0.25,
+      sparkles: false,
+      speedLines: false,
+      stickerEnabled: false,
+      stickerText: '0T 速通',
+      stickerBg: '#e11d48',
+      stickerFg: '#ffffff',
+      stickerX: 210,
+      stickerY: 105,
+      stickerScale: 1.0,
+      stickerRot: -6,
+    },
   };
+
+  const STICKER_PRESETS = [
+    { text: '0T 速通', bg: '#e11d48', fg: '#ffffff' },
+    { text: '滿星通關', bg: '#d97706', fg: '#111111' },
+    { text: '全網首發', bg: '#dc2626', fg: '#fef08a' },
+    { text: '0+0 平民', bg: '#059669', fg: '#ffffff' },
+    { text: '0+1 實測', bg: '#2563eb', fg: '#ffffff' },
+    { text: '2+1 頂配', bg: '#7c3aed', fg: '#ffffff' },
+    { text: '6+5 滿命', bg: '#ca8a04', fg: '#111111' },
+    { text: '必抽？', bg: '#facc15', fg: '#111111' },
+    { text: '無凹一把過', bg: '#be123c', fg: '#ffffff' },
+    { text: '逆屬性', bg: '#4f46e5', fg: '#ffffff' },
+    { text: '異相仲裁', bg: '#9333ea', fg: '#fef08a' },
+    { text: '混沌 12 層', bg: '#0f172a', fg: '#38bdf8' },
+  ];
+
+  // Deterministic cosmic starlight points (consistent between preview and export)
+  const SPARKLE_POINTS = Array.from({ length: 42 }, (_, i) => {
+    const seed = (i + 1) * 9301 + 49297;
+    const r1 = ((seed * 13) % 1000) / 1000;
+    const r2 = ((seed * 29) % 1000) / 1000;
+    const r3 = ((seed * 47) % 1000) / 1000;
+    return { x: Math.round(r1 * W), y: Math.round(r2 * H), size: 6 + r3 * 16, alpha: 0.35 + r3 * 0.55 };
+  });
 
   const ZEROT_PRESETS = [
     { name: '緋紅姬子', themeColor: '#6b1020', themeAccent: '#b81d38', textTopColor: '#b91c1c', textBotColor: '#3d0812', bgTint: '#d8b4a0' },
@@ -931,6 +983,240 @@
     }
   }
 
+  // ========================================================
+  // TEMPLATE 4: 雙人斜切 VS / 抽誰對比風
+  // ========================================================
+  function renderVs(c) {
+    const s = state.vs;
+    const slashTop = W / 2 + 120;
+    const slashBot = W / 2 - 120;
+
+    c.fillStyle = '#090b12';
+    c.fillRect(0, 0, W, H);
+
+    // Left Half
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(slashTop, 0);
+    c.lineTo(slashBot, H);
+    c.lineTo(0, H);
+    c.closePath();
+    c.clip();
+    const lBg = c.createLinearGradient(0, 0, W / 2, H);
+    lBg.addColorStop(0, s.leftTint);
+    lBg.addColorStop(1, '#0b0e17');
+    c.fillStyle = lBg;
+    c.fillRect(0, 0, W, H);
+    const lImg = getImageSync(s.left.url);
+    if (lImg) drawLayerInBox(c, lImg, s.left, 0, 0, W / 2 + 140, H, true);
+    c.restore();
+
+    // Right Half
+    c.save();
+    c.beginPath();
+    c.moveTo(slashTop, 0);
+    c.lineTo(W, 0);
+    c.lineTo(W, H);
+    c.lineTo(slashBot, H);
+    c.closePath();
+    c.clip();
+    const rBg = c.createLinearGradient(W / 2, 0, W, H);
+    rBg.addColorStop(0, s.rightTint);
+    rBg.addColorStop(1, '#0b0e17');
+    c.fillStyle = rBg;
+    c.fillRect(0, 0, W, H);
+    const rImg = getImageSync(s.right.url);
+    if (rImg) drawLayerInBox(c, rImg, s.right, W / 2 - 140, 0, W / 2 + 140, H, true);
+    c.restore();
+
+    // Glowing diagonal lightning slash divider
+    c.save();
+    c.beginPath();
+    c.moveTo(slashTop, 0);
+    c.lineTo(slashBot, H);
+    c.lineWidth = 22;
+    c.strokeStyle = '#090b12';
+    c.stroke();
+    c.shadowColor = s.slashColor;
+    c.shadowBlur = 32;
+    c.lineWidth = 10;
+    c.strokeStyle = s.slashColor;
+    c.stroke();
+    c.lineWidth = 4;
+    c.strokeStyle = '#ffffff';
+    c.stroke();
+    c.restore();
+
+    // Bottom dark gradient caption bar for Left & Right labels
+    const stripY = 815;
+    const stripH = 195;
+    c.save();
+    c.fillStyle = 'rgba(10, 12, 20, 0.78)';
+    c.fillRect(0, stripY, W, stripH);
+    c.fillStyle = 'rgba(255,255,255,0.2)';
+    c.fillRect(0, stripY, W, 3);
+    c.fillRect(0, stripY + stripH - 3, W, 3);
+
+    const drawSideLabel = (txt, cx) => {
+      if (!txt) return;
+      let sz = 86;
+      c.font = fontStack(900, sz);
+      const mw = c.measureText(txt).width;
+      if (mw > 760) sz = Math.max(38, Math.floor(sz * (760 / mw)));
+      drawStylizedText(c, txt, cx, stripY + stripH / 2 + 2, {
+        font: fontStack(900, sz),
+        fill: s.labelColor,
+        strokeColor: '#090b12',
+        strokeWidth: 16,
+        shadowBlur: 18,
+        shadowY: 6,
+      });
+    };
+    drawSideLabel(s.leftLabel, W * 0.24);
+    drawSideLabel(s.rightLabel, W * 0.76);
+    c.restore();
+
+    // Center glowing VS emblem
+    if (s.centerBadge) {
+      c.save();
+      c.translate(W / 2, H * 0.52);
+      c.rotate(-0.08);
+      // Hexagon / diamond glow plate
+      c.shadowColor = s.slashColor;
+      c.shadowBlur = 40;
+      c.fillStyle = '#0f172a';
+      c.beginPath();
+      c.arc(0, 0, 138, 0, Math.PI * 2);
+      c.fill();
+      c.lineWidth = 10;
+      c.strokeStyle = s.slashColor;
+      c.stroke();
+      c.shadowBlur = 0;
+
+      let vsSz = s.centerBadge.length <= 2 ? 124 : 74;
+      drawStylizedText(c, s.centerBadge, 0, 6, {
+        font: fontStack(900, vsSz),
+        fill: '#ffffff',
+        strokeColor: '#090b12',
+        strokeWidth: 14,
+        shadowBlur: 12,
+        shadowY: 4,
+      });
+      c.restore();
+    }
+
+    // Top-center floating bold title
+    if (s.topTitle) {
+      let tSz = 122;
+      c.font = fontStack(900, tSz);
+      const tw = c.measureText(s.topTitle).width;
+      if (tw > W - 120) tSz = Math.max(48, Math.floor(tSz * ((W - 120) / tw)));
+      const tGrad = c.createLinearGradient(0, 50, 0, 210);
+      tGrad.addColorStop(0, s.topColor1);
+      tGrad.addColorStop(1, s.topColor2);
+      drawStylizedText(c, s.topTitle, W / 2, 145, {
+        font: fontStack(900, tSz),
+        fill: tGrad,
+        strokeColor: s.topStroke,
+        strokeWidth: 24,
+        shadowBlur: 24,
+        shadowY: 10,
+      });
+    }
+  }
+
+  // ========================================================
+  // Global Cinematic FX & Floating Sticker Layer
+  // ========================================================
+  function renderCinematicFx(c) {
+    const fx = state.fx;
+    if (!fx) return;
+
+    // 1. Anime Speed Lines (radial edge impact lines)
+    if (fx.speedLines) {
+      c.save();
+      c.translate(W / 2, H / 2);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      for (let i = 0; i < 64; i++) {
+        const ang = (i / 64) * Math.PI * 2;
+        const innerR = 680 + ((i * 53) % 190);
+        const outerR = 1250;
+        c.lineWidth = 2 + (i % 5);
+        c.beginPath();
+        c.moveTo(Math.cos(ang) * innerR, Math.sin(ang) * innerR);
+        c.lineTo(Math.cos(ang) * outerR, Math.sin(ang) * outerR);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    // 2. Cosmic Starlight Sparkles
+    if (fx.sparkles) {
+      c.save();
+      for (const p of SPARKLE_POINTS) {
+        c.globalAlpha = p.alpha;
+        c.fillStyle = '#fffbeb';
+        c.shadowColor = '#facc15';
+        c.shadowBlur = 14;
+        // 4-point star sparkle
+        const r = p.size;
+        c.beginPath();
+        c.moveTo(p.x, p.y - r);
+        c.quadraticCurveTo(p.x, p.y, p.x + r, p.y);
+        c.quadraticCurveTo(p.x, p.y, p.x, p.y + r);
+        c.quadraticCurveTo(p.x, p.y, p.x - r, p.y);
+        c.quadraticCurveTo(p.x, p.y, p.x, p.y - r);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // 3. Cinematic Edge Vignette
+    if (fx.vignette > 0) {
+      c.save();
+      const vg = c.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, W * 0.66);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, `rgba(4, 6, 14, ${fx.vignette})`);
+      c.fillStyle = vg;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+
+    // 4. Floating Corner Sticker Badge
+    if (fx.stickerEnabled && fx.stickerText) {
+      c.save();
+      c.translate(fx.stickerX, fx.stickerY);
+      c.rotate((fx.stickerRot * Math.PI) / 180);
+      c.scale(fx.stickerScale, fx.stickerScale);
+
+      c.font = fontStack(900, 62);
+      const tw = c.measureText(fx.stickerText).width;
+      const padX = 36;
+      const bw = tw + padX * 2;
+      const bh = 98;
+
+      c.shadowColor = 'rgba(0,0,0,0.65)';
+      c.shadowBlur = 22;
+      c.shadowOffsetY = 8;
+      c.fillStyle = fx.stickerBg;
+      c.beginPath();
+      c.roundRect(-bw / 2, -bh / 2, bw, bh, 18);
+      c.fill();
+
+      c.shadowBlur = 0;
+      c.lineWidth = 5;
+      c.strokeStyle = '#ffffff';
+      c.stroke();
+
+      c.fillStyle = fx.stickerFg;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(fx.stickerText, 0, 3);
+      c.restore();
+    }
+  }
+
   // Platform Safe-Zone Overlay (Preview only, NEVER exported)
   function renderSafeZone(c) {
     if (safeZoneMode === 'none') return;
@@ -966,8 +1252,10 @@
     targetCtx.clearRect(0, 0, W, H);
     if (currentTemplate === 'zeroT') renderZeroT(targetCtx);
     else if (currentTemplate === 'split') renderSplit(targetCtx);
+    else if (currentTemplate === 'vs') renderVs(targetCtx);
     else renderGuide(targetCtx);
 
+    renderCinematicFx(targetCtx);
     if (includeOverlay) renderSafeZone(targetCtx);
   }
 
@@ -1002,11 +1290,13 @@
       if (saved.currentTemplate && state[saved.currentTemplate]) currentTemplate = saved.currentTemplate;
       if (saved.activeFont) activeFont = saved.activeFont;
       if (saved.safeZoneMode) safeZoneMode = saved.safeZoneMode;
-      if (saved.state) {
-        if (saved.state.zeroT) Object.assign(state.zeroT, saved.state.zeroT);
-        if (saved.state.split) Object.assign(state.split, saved.state.split);
-        if (saved.state.guide) Object.assign(state.guide, saved.state.guide);
-      }
+    if (saved.state) {
+      if (saved.state.zeroT) Object.assign(state.zeroT, saved.state.zeroT);
+      if (saved.state.split) Object.assign(state.split, saved.state.split);
+      if (saved.state.guide) Object.assign(state.guide, saved.state.guide);
+      if (saved.state.vs) Object.assign(state.vs, saved.state.vs);
+      if (saved.state.fx) Object.assign(state.fx, saved.state.fx);
+    }
       return true;
     } catch (_) {
       return false;
@@ -1054,6 +1344,12 @@
         arr.push({ key: `panel${i}`, label: `分欄 ${i + 1}`, get: () => state.split.panels[i].layer });
       }
       return arr;
+    }
+    if (currentTemplate === 'vs') {
+      return [
+        { key: 'left', label: '左側角色', get: () => state.vs.left },
+        { key: 'right', label: '右側角色', get: () => state.vs.right },
+      ];
     }
     return [
       { key: 'hero', label: '主角色立繪', get: () => state.guide.hero },
@@ -1369,6 +1665,65 @@
           render();
         });
       });
+    } else if (currentTemplate === 'vs') {
+      titleEl.textContent = '雙人斜切 VS 風設定';
+      const s = state.vs;
+      body.innerHTML = `
+        <div class="section-card">
+          <h3>配色預設（24 套一鍵切換）</h3>
+          <div class="preset-swatches">
+            ${SPLIT_PRESETS.map((p, i) => `
+              <button class="swatch-btn vs-swatch" data-preset="${i}" style="background:linear-gradient(135deg,${p.topColor1},${p.topColor2});border-color:${p.captionColor}">${p.name}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="section-card">
+          <h3>標題與對比文字</h3>
+          <div class="field"><label>頂部大標題</label><input type="text" id="vsTitle" value="${s.topTitle}"></div>
+          <div class="field-row">
+            <div class="field"><label>中央徽章（VS / 抽誰？）</label><input type="text" id="vsBadge" value="${s.centerBadge}"></div>
+            <div class="field"><label>閃電切割線色</label><input type="color" id="vsSlash" value="${s.slashColor}"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>左側角色標籤</label><input type="text" id="vsLeftTxt" value="${s.leftLabel}"></div>
+            <div class="field"><label>右側角色標籤</label><input type="text" id="vsRightTxt" value="${s.rightLabel}"></div>
+          </div>
+          <div class="field-row-3">
+            <div class="field"><label>左側底色</label><input type="color" id="vsLTint" value="${s.leftTint}"></div>
+            <div class="field"><label>右側底色</label><input type="color" id="vsRTint" value="${s.rightTint}"></div>
+            <div class="field"><label>底部字色</label><input type="color" id="vsLabelCol" value="${s.labelColor}"></div>
+          </div>
+        </div>
+      `;
+      body.querySelectorAll('.vs-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pushUndo();
+          const p = SPLIT_PRESETS[Number(btn.dataset.preset)];
+          Object.assign(state.vs, {
+            leftTint: p.topColor1,
+            rightTint: p.topColor2,
+            slashColor: p.captionColor,
+            labelColor: p.captionColor,
+          });
+          renderInspector();
+          render();
+          showToast(`已套用「${p.name}」配色`);
+        });
+      });
+      const bindVs = (id, key) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state.vs[key] = e.target.value;
+          render();
+        });
+      };
+      bindVs('vsTitle', 'topTitle');
+      bindVs('vsBadge', 'centerBadge');
+      bindVs('vsSlash', 'slashColor');
+      bindVs('vsLeftTxt', 'leftLabel');
+      bindVs('vsRightTxt', 'rightLabel');
+      bindVs('vsLTint', 'leftTint');
+      bindVs('vsRTint', 'rightTint');
+      bindVs('vsLabelCol', 'labelColor');
     } else {
       titleEl.textContent = '角色評測指南風設定';
       const s = state.guide;
@@ -1440,6 +1795,85 @@
         render();
       });
     }
+
+    // Append global Cinematic FX & Floating Sticker panel to ALL templates
+    const fx = state.fx;
+    const fxWrap = document.createElement('div');
+    fxWrap.style.display = 'flex';
+    fxWrap.style.flexDirection = 'column';
+    fxWrap.style.gap = '14px';
+    fxWrap.innerHTML = `
+      <div class="section-card">
+        <h3>✨ 氛圍光效（全模板通用）</h3>
+        <div class="field-row">
+          <label class="checkbox-row"><input type="checkbox" id="fxSparkles" ${fx.sparkles ? 'checked' : ''}> 星塵光點</label>
+          <label class="checkbox-row"><input type="checkbox" id="fxSpeed" ${fx.speedLines ? 'checked' : ''}> 衝擊速度線</label>
+        </div>
+        <div class="slider-row">
+          <label>電影暗角</label>
+          <input type="range" id="fxVignette" min="0" max="0.85" step="0.05" value="${fx.vignette}">
+          <span>${Math.round(fx.vignette * 100)}%</span>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <h3>🏷️ 熱門角標貼紙（一鍵套用）</h3>
+        <label class="checkbox-row"><input type="checkbox" id="fxStOn" ${fx.stickerEnabled ? 'checked' : ''}> 顯示浮動角標貼紙</label>
+        <div class="sticker-pills">
+          ${STICKER_PRESETS.map((st, i) => `
+            <button class="sticker-chip" data-st="${i}" style="border-left:4px solid ${st.bg}">${st.text}</button>
+          `).join('')}
+        </div>
+        <div class="field-row">
+          <div class="field"><label>貼紙文字</label><input type="text" id="fxStTxt" value="${fx.stickerText}"></div>
+          <div class="field"><label>底色</label><input type="color" id="fxStBg" value="${fx.stickerBg}"></div>
+        </div>
+        <div class="slider-row">
+          <label>水平 X</label>
+          <input type="range" id="fxStX" min="120" max="1800" step="10" value="${fx.stickerX}">
+          <span>${fx.stickerX}</span>
+        </div>
+        <div class="slider-row">
+          <label>垂直 Y</label>
+          <input type="range" id="fxStY" min="70" max="1000" step="10" value="${fx.stickerY}">
+          <span>${fx.stickerY}</span>
+        </div>
+        <div class="slider-row">
+          <label>旋轉角度</label>
+          <input type="range" id="fxStRot" min="-25" max="25" step="1" value="${fx.stickerRot}">
+          <span>${fx.stickerRot}°</span>
+        </div>
+      </div>
+    `;
+    body.appendChild(fxWrap);
+
+    document.getElementById('fxSparkles').addEventListener('change', (e) => { pushUndo(); fx.sparkles = e.target.checked; render(); });
+    document.getElementById('fxSpeed').addEventListener('change', (e) => { pushUndo(); fx.speedLines = e.target.checked; render(); });
+    document.getElementById('fxVignette').addEventListener('input', (e) => {
+      fx.vignette = Number(e.target.value);
+      e.target.nextElementSibling.textContent = `${Math.round(fx.vignette * 100)}%`;
+      render();
+    });
+    document.getElementById('fxStOn').addEventListener('change', (e) => { pushUndo(); fx.stickerEnabled = e.target.checked; render(); });
+    document.getElementById('fxStTxt').addEventListener('input', (e) => { fx.stickerText = e.target.value; fx.stickerEnabled = true; document.getElementById('fxStOn').checked = true; render(); });
+    document.getElementById('fxStBg').addEventListener('input', (e) => { fx.stickerBg = e.target.value; render(); });
+    document.getElementById('fxStX').addEventListener('input', (e) => { fx.stickerX = Number(e.target.value); e.target.nextElementSibling.textContent = fx.stickerX; render(); });
+    document.getElementById('fxStY').addEventListener('input', (e) => { fx.stickerY = Number(e.target.value); e.target.nextElementSibling.textContent = fx.stickerY; render(); });
+    document.getElementById('fxStRot').addEventListener('input', (e) => { fx.stickerRot = Number(e.target.value); e.target.nextElementSibling.textContent = `${fx.stickerRot}°`; render(); });
+
+    fxWrap.querySelectorAll('.sticker-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        pushUndo();
+        const st = STICKER_PRESETS[Number(btn.dataset.st)];
+        fx.stickerEnabled = true;
+        fx.stickerText = st.text;
+        fx.stickerBg = st.bg;
+        fx.stickerFg = st.fg;
+        renderInspector();
+        render();
+        showToast(`已套用貼紙「${st.text}」`);
+      });
+    });
   }
 
   // ========================================================
@@ -1578,13 +2012,12 @@
     state.guide.hero.url = findFirstAsset('艾蓮', '立繪');
     state.guide.lc.url = findFirstAsset('艾蓮', '光錐');
 
+    // Template 4 demo: Ellen vs Astra Yao
+    state.vs.left.url = findFirstAsset('艾蓮', '立繪');
+    state.vs.right.url = findFirstAsset('耀嘉音', '立繪');
+
     // Preload active template images
-    const urls = [
-      state.zeroT.hero.url, state.zeroT.boss.url,
-      ...state.zeroT.squad.map(x => x.layer.url),
-      ...state.split.panels.map(x => x.layer.url),
-      state.guide.hero.url, state.guide.lc.url,
-    ].filter(Boolean);
+    const urls = collectAllStateUrls();
     await Promise.all(urls.map(loadImage));
     render();
   }
@@ -1616,6 +2049,8 @@
     Object.assign(state.zeroT, snap.state.zeroT);
     Object.assign(state.split, snap.state.split);
     Object.assign(state.guide, snap.state.guide);
+    if (snap.state.vs) Object.assign(state.vs, snap.state.vs);
+    if (snap.state.fx) Object.assign(state.fx, snap.state.fx);
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.template === currentTemplate));
     const fsel = document.getElementById('fontFamilySelect');
     if (fsel) fsel.value = activeFont;
@@ -1665,6 +2100,8 @@
       } else if (cx < 720) {
         newSlot = 'hero';
       }
+    } else if (currentTemplate === 'vs') {
+      newSlot = cx < W / 2 ? 'left' : 'right';
     } else if (currentTemplate === 'guide') {
       if (state.guide.showLc && cx > 1440 && cy > 440) newSlot = 'lc';
       else newSlot = 'hero';
@@ -1867,15 +2304,103 @@
     showToast(`✓ 已儲存草稿「${name}」`);
   });
 
-  // Keyboard shortcuts: Ctrl+Z / Ctrl+Y / Escape
+  // Project .json Export & Import
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const blob = new Blob([snapshotPayload()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `HSR_Cover_Project_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showToast('⬇ 已匯出封面設定檔 (.json)');
+  });
+  document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      pushUndo();
+      await applySnapshot(txt);
+      saveDraftNow();
+      document.getElementById('draftsModal').classList.remove('open');
+      showToast('⬆ 已成功匯入封面設定檔！');
+    } catch (err) {
+      showToast('匯入失敗：檔案格式錯誤');
+    }
+    e.target.value = '';
+  });
+
+  // Helper: apply any local File/Blob image to active slot (persisted in IndexedDB)
+  async function applyLocalFileToActiveSlot(file) {
+    pushUndo();
+    const idbKey = `idb://upload_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    try {
+      await idbPutBlob(idbKey, file);
+      const layer = getActiveSlot().get();
+      layer.url = idbKey;
+      saveDraftNow();
+      await loadImage(idbKey);
+      render();
+      showToast(`✓ 已套用圖片至「${getActiveSlot().label}」`);
+    } catch (_) {
+      const objUrl = URL.createObjectURL(file);
+      const layer = getActiveSlot().get();
+      layer.url = objUrl;
+      loadImage(objUrl).then(() => render());
+    }
+  }
+
+  // Drag & Drop image files directly onto canvas
+  canvas.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    canvas.classList.add('drag-over');
+  });
+  canvas.addEventListener('dragleave', () => canvas.classList.remove('drag-over'));
+  canvas.addEventListener('drop', (e) => {
+    e.preventDefault();
+    canvas.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      applyLocalFileToActiveSlot(file);
+    }
+  });
+
+  // Global Ctrl+V Paste screenshot directly into active slot
+  window.addEventListener('paste', (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          applyLocalFileToActiveSlot(file);
+          break;
+        }
+      }
+    }
+  });
+
+  // Keyboard shortcuts: Ctrl+Z / Ctrl+Y / Ctrl+S / Arrow keys / Escape
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       document.getElementById('galleryModal').classList.remove('open');
       document.getElementById('draftsModal').classList.remove('open');
     }
-    if ((e.ctrlKey || e.metaKey) && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+    const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+    if ((e.ctrlKey || e.metaKey) && !inInput) {
       if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
       else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); }
+      else if (e.key.toLowerCase() === 's') { e.preventDefault(); exportImage('png'); showToast('✓ 已匯出 PNG'); }
+    } else if (!inInput && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const step = e.shiftKey ? 12 : 2;
+      const layer = getActiveSlot().get();
+      if (e.key === 'ArrowLeft') layer.x = Math.max(-800, layer.x - step);
+      if (e.key === 'ArrowRight') layer.x = Math.min(800, layer.x + step);
+      if (e.key === 'ArrowUp') layer.y = Math.max(-800, layer.y - step);
+      if (e.key === 'ArrowDown') layer.y = Math.min(800, layer.y + step);
+      syncTransformSliders();
+      render();
     }
   });
   document.getElementById('btnLoadDemo').addEventListener('click', () => loadDemoDefaults());
@@ -2023,6 +2548,8 @@
       state.zeroT.boss.url,
       ...state.zeroT.squad.map(x => x.layer.url),
       ...state.split.panels.map(x => x.layer.url),
+      state.vs.left.url,
+      state.vs.right.url,
       state.guide.hero.url,
       state.guide.lc.url,
     ].filter(Boolean);

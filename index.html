@@ -27,6 +27,9 @@
       <button class="tab-btn" data-template="split">
         <span class="tab-badge yt">YT熱門</span> 多隊分割對比風
       </button>
+      <button class="tab-btn" data-template="vs">
+        <span class="tab-badge vs">對比</span> 雙人斜切 VS 風
+      </button>
       <button class="tab-btn" data-template="guide">
         <span class="tab-badge gold">攻略</span> 角色評測指南風
       </button>
@@ -115,7 +118,7 @@
 
       <div class="canvas-wrapper" id="canvasWrapper">
         <canvas id="coverCanvas" width="1920" height="1080"></canvas>
-        <div class="canvas-hint">提示：點擊畫布分欄／頭像可直接選取圖層，「拖曳」移動位置，「滾輪」縮放大小，支援 Ctrl+Z 復原</div>
+        <div class="canvas-hint">提示：點擊畫布選取圖層｜拖曳移動｜滾輪縮放｜方向鍵微調｜支援直接拖曳圖片或 Ctrl+V 貼上截圖｜Ctrl+S 快速匯出</div>
       </div>
 
       <div class="stage-footer">
@@ -208,9 +211,14 @@
   <div class="gallery-modal" id="draftsModal">
     <div class="gallery-modal-header">
       <h2 style="font-size:18px;font-weight:900;">📁 封面草稿箱（儲存多組常用封面隨時切換）</h2>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input type="text" id="newDraftName" placeholder="輸入草稿名稱（例：4.8 混沌上半）" style="width:260px;background:var(--bg-card);border:1px solid var(--border);color:#fff;padding:7px 12px;border-radius:8px;font-size:13px;outline:none;" />
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="newDraftName" placeholder="輸入草稿名稱（例：4.8 混沌上半）" style="width:240px;background:var(--bg-card);border:1px solid var(--border);color:#fff;padding:7px 12px;border-radius:8px;font-size:13px;outline:none;" />
         <button id="btnSaveNamedDraft" class="btn-primary">＋ 儲存目前封面</button>
+        <button id="btnExportJson" class="btn-secondary" title="下載目前封面設定檔 (.json)">⬇ 匯出設定檔</button>
+        <label class="btn-secondary" style="display:inline-flex;align-items:center;cursor:pointer;" title="從電腦匯入封面設定檔 (.json)">
+          ⬆ 匯入設定檔
+          <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
+        </label>
         <button id="btnCloseDrafts" class="btn-secondary">✕ 關閉</button>
       </div>
     </div>
