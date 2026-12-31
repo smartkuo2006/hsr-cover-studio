@@ -105,12 +105,84 @@
   };
 
   const ZEROT_PRESETS = [
-    { name: '緋紅姬子', themeColor: '#6b1020', themeAccent: '#b81d38', textTopColor: '#9e1b32', textBotColor: '#3d0812', bgTint: '#d8b4a0' },
-    { name: '暗紫黃泉', themeColor: '#2d114d', themeAccent: '#6d28d9', textTopColor: '#7c3aed', textBotColor: '#1e0a36', bgTint: '#b8a8d8' },
-    { name: '鎏金景元', themeColor: '#5c3c09', themeAccent: '#b45309', textTopColor: '#d97706', textBotColor: '#451a03', bgTint: '#e5cfa0' },
-    { name: '翠火流螢', themeColor: '#0e4738', themeAccent: '#059669', textTopColor: '#10b981', textBotColor: '#063326', bgTint: '#a7d9c9' },
+    { name: '緋紅姬子', themeColor: '#6b1020', themeAccent: '#b81d38', textTopColor: '#b91c1c', textBotColor: '#3d0812', bgTint: '#d8b4a0' },
+    { name: '暗紫黃泉', themeColor: '#2d114d', themeAccent: '#7c3aed', textTopColor: '#9333ea', textBotColor: '#1e0a36', bgTint: '#b8a8d8' },
+    { name: '鎏金景元', themeColor: '#5c3c09', themeAccent: '#d97706', textTopColor: '#f59e0b', textBotColor: '#451a03', bgTint: '#e5cfa0' },
+    { name: '翠火流螢', themeColor: '#0e4738', themeAccent: '#10b981', textTopColor: '#059669', textBotColor: '#063326', bgTint: '#a7d9c9' },
     { name: '極寒冰藍', themeColor: '#0f2c59', themeAccent: '#2563eb', textTopColor: '#3b82f6', textBotColor: '#0c1f40', bgTint: '#a8c6e8' },
-    { name: '黑金典雅', themeColor: '#1f1c18', themeAccent: '#a16207', textTopColor: '#f59e0b', textBotColor: '#78350f', bgTint: '#c9bfa8' },
+    { name: '黑金典雅', themeColor: '#1f1c18', themeAccent: '#ca8a04', textTopColor: '#facc15', textBotColor: '#713f12', bgTint: '#c9bfa8' },
+    { name: '緋櫻緋英', themeColor: '#6b1839', themeAccent: '#ec4899', textTopColor: '#f472b6', textBotColor: '#500724', bgTint: '#f0c4d8' },
+    { name: '霓虹阿哈', themeColor: '#4a044e', themeAccent: '#e11d48', textTopColor: '#f43f5e', textBotColor: '#4c0519', bgTint: '#e9b8d4' },
+    { name: '銀狼賽博', themeColor: '#1e1b4b', themeAccent: '#06b6d4', textTopColor: '#22d3ee', textBotColor: '#1e1b4b', bgTint: '#a5b4fc' },
+    { name: '星藍知更鳥', themeColor: '#172554', themeAccent: '#38bdf8', textTopColor: '#0284c7', textBotColor: '#0c4a6e', bgTint: '#bae6fd' },
+    { name: '熾焰萬敵', themeColor: '#7c2d12', themeAccent: '#ea580c', textTopColor: '#f97316', textBotColor: '#431407', bgTint: '#fed7aa' },
+    { name: '死龍冥紫', themeColor: '#3b0764', themeAccent: '#a855f7', textTopColor: '#c084fc', textBotColor: '#2e1065', bgTint: '#d8b4fe' },
+    { name: '黃金阿格萊雅', themeColor: '#713f12', themeAccent: '#eab308', textTopColor: '#facc15', textBotColor: '#713f12', bgTint: '#fef08a' },
+    { name: '翡翠碧玉', themeColor: '#064e3b', themeAccent: '#14b8a6', textTopColor: '#0d9488', textBotColor: '#042f2e', bgTint: '#99f6e4' },
+    { name: '白厄聖光', themeColor: '#1e293b', themeAccent: '#3b82f6', textTopColor: '#60a5fa', textBotColor: '#1d4ed8', bgTint: '#cbd5e1' },
+    { name: '血月魔陰刃', themeColor: '#450a0a', themeAccent: '#991b1b', textTopColor: '#dc2626', textBotColor: '#1c0404', bgTint: '#fca5a5' },
+    { name: '深海海瑟音', themeColor: '#083344', themeAccent: '#0891b2', textTopColor: '#06b6d4', textBotColor: '#164e63', bgTint: '#a5f3fc' },
+    { name: '霜藍鏡流', themeColor: '#0c4a6e', themeAccent: '#0284c7', textTopColor: '#38bdf8', textBotColor: '#082f49', bgTint: '#e0f2fe' },
+    { name: '蜜桃火花', themeColor: '#831843', themeAccent: '#fb7185', textTopColor: '#f43f5e', textBotColor: '#881337', bgTint: '#fecdd3' },
+    { name: '星河昔漣', themeColor: '#312e81', themeAccent: '#c084fc', textTopColor: '#e879f9', textBotColor: '#4c1d95', bgTint: '#e9d5ff' },
+    { name: '赤金王者', themeColor: '#7f1d1d', themeAccent: '#f59e0b', textTopColor: '#fbbf24', textBotColor: '#991b1b', bgTint: '#fde68a' },
+    { name: '電光毒綠', themeColor: '#14532d', themeAccent: '#22c55e', textTopColor: '#4ade80', textBotColor: '#14532d', bgTint: '#bbf7d0' },
+    { name: '玫瑰酒紅', themeColor: '#4c0519', themeAccent: '#be123c', textTopColor: '#e11d48', textBotColor: '#4c0519', bgTint: '#fda4af' },
+    { name: '純黑高對比', themeColor: '#0f172a', themeAccent: '#475569', textTopColor: '#334155', textBotColor: '#020617', bgTint: '#cbd5e1' },
+  ];
+
+  const SPLIT_PRESETS = [
+    { name: '經典藍白×亮黃', topColor1: '#1d4ed8', topColor2: '#0f2d7a', topStroke: '#ffffff', captionColor: '#ffe033' },
+    { name: '緋紅烈焰×金黃', topColor1: '#ef4444', topColor2: '#7f1d1d', topStroke: '#ffffff', captionColor: '#fde047' },
+    { name: '暗紫黃泉×淺紫', topColor1: '#9333ea', topColor2: '#3b0764', topStroke: '#ffffff', captionColor: '#e9d5ff' },
+    { name: '鎏金王者×純白', topColor1: '#f59e0b', topColor2: '#78350f', topStroke: '#ffffff', captionColor: '#ffffff' },
+    { name: '翠綠流螢×亮黃', topColor1: '#10b981', topColor2: '#064e3b', topStroke: '#ffffff', captionColor: '#fef08a' },
+    { name: '櫻粉緋英×蜜桃', topColor1: '#ec4899', topColor2: '#831843', topStroke: '#ffffff', captionColor: '#fbcfe8' },
+    { name: '冰霜極藍×冰青', topColor1: '#0284c7', topColor2: '#082f49', topStroke: '#ffffff', captionColor: '#7dd3fc' },
+    { name: '賽博青紫×電青', topColor1: '#06b6d4', topColor2: '#312e81', topStroke: '#ffffff', captionColor: '#22d3ee' },
+    { name: '黑金極致×亮金', topColor1: '#18181b', topColor2: '#09090b', topStroke: '#facc15', captionColor: '#facc15' },
+    { name: '白金極簡×金黃', topColor1: '#ffffff', topColor2: '#cbd5e1', topStroke: '#0f172a', captionColor: '#fde047' },
+    { name: '橘紅熔岩×暖橘', topColor1: '#f97316', topColor2: '#7c2d12', topStroke: '#ffffff', captionColor: '#fdba74' },
+    { name: '酒紅血月×香檳', topColor1: '#be123c', topColor2: '#4c0519', topStroke: '#ffffff', captionColor: '#fde68a' },
+    { name: '霓虹桃紅×螢光黃', topColor1: '#f43f5e', topColor2: '#881337', topStroke: '#fef08a', captionColor: '#fef08a' },
+    { name: '仙舟碧玉×玉白', topColor1: '#14b8a6', topColor2: '#134e4a', topStroke: '#ffffff', captionColor: '#ccfbf1' },
+    { name: '雷光紫電×亮黃', topColor1: '#6366f1', topColor2: '#1e1b4b', topStroke: '#ffffff', captionColor: '#fde047' },
+    { name: '星河粉紫×亮白', topColor1: '#d946ef', topColor2: '#4a044e', topStroke: '#ffffff', captionColor: '#ffffff' },
+    { name: '深海蔚藍×暖金', topColor1: '#0369a1', topColor2: '#0c4a6e', topStroke: '#ffffff', captionColor: '#fbbf24' },
+    { name: '毒液螢光×亮綠', topColor1: '#22c55e', topColor2: '#14532d', topStroke: '#ffffff', captionColor: '#86efac' },
+    { name: '日落金橘×亮黃', topColor1: '#fb923c', topColor2: '#b91c1c', topStroke: '#ffffff', captionColor: '#fef08a' },
+    { name: '黑紅壓迫×亮紅', topColor1: '#0f172a', topColor2: '#020617', topStroke: '#ef4444', captionColor: '#fca5a5' },
+    { name: '冷冽銀灰×亮白', topColor1: '#64748b', topColor2: '#1e293b', topStroke: '#ffffff', captionColor: '#f8fafc' },
+    { name: '蜜糖珊瑚×奶黃', topColor1: '#fb7185', topColor2: '#9f1239', topStroke: '#ffffff', captionColor: '#fef9c3' },
+    { name: '藍紫星穹×星金', topColor1: '#3b82f6', topColor2: '#4c1d95', topStroke: '#ffffff', captionColor: '#fcd34d' },
+    { name: '亮黃黑框×亮黃', topColor1: '#facc15', topColor2: '#ca8a04', topStroke: '#09090b', captionColor: '#facc15' },
+  ];
+
+  const GUIDE_PRESETS = [
+    { name: '冰藍星穹', bgColor1: '#0f172a', bgColor2: '#1e3a5f', accentColor: '#38bdf8', line1Color: '#fde047', line2Color: '#ffffff' },
+    { name: '緋紅烈焰', bgColor1: '#1a060a', bgColor2: '#5c0e1c', accentColor: '#f43f5e', line1Color: '#fde047', line2Color: '#ffffff' },
+    { name: '暗紫黃泉', bgColor1: '#0e071a', bgColor2: '#3b1566', accentColor: '#a855f7', line1Color: '#f0abfc', line2Color: '#ffffff' },
+    { name: '鎏金景元', bgColor1: '#1a1205', bgColor2: '#573b0b', accentColor: '#f59e0b', line1Color: '#fef08a', line2Color: '#ffffff' },
+    { name: '翠火流螢', bgColor1: '#041c15', bgColor2: '#0b4f3a', accentColor: '#34d399', line1Color: '#fde047', line2Color: '#ffffff' },
+    { name: '櫻粉緋英', bgColor1: '#1f0714', bgColor2: '#6b143c', accentColor: '#f472b6', line1Color: '#fef08a', line2Color: '#ffffff' },
+    { name: '銀狼賽博', bgColor1: '#090d24', bgColor2: '#1e1b4b', accentColor: '#22d3ee', line1Color: '#f472b6', line2Color: '#e0f2fe' },
+    { name: '霓虹阿哈', bgColor1: '#1f0524', bgColor2: '#6b0f4a', accentColor: '#fb7185', line1Color: '#facc15', line2Color: '#ffffff' },
+    { name: '熾焰萬敵', bgColor1: '#1c0a04', bgColor2: '#6b230b', accentColor: '#fb923c', line1Color: '#fef08a', line2Color: '#ffffff' },
+    { name: '深海海瑟音', bgColor1: '#04161e', bgColor2: '#0b4459', accentColor: '#06b6d4', line1Color: '#67e8f9', line2Color: '#ffffff' },
+    { name: '黑金典雅', bgColor1: '#0c0b09', bgColor2: '#292214', accentColor: '#eab308', line1Color: '#facc15', line2Color: '#f8fafc' },
+    { name: '翡翠仙舟', bgColor1: '#041b1a', bgColor2: '#0d4a44', accentColor: '#2dd4bf', line1Color: '#fde047', line2Color: '#ffffff' },
+    { name: '白厄聖光', bgColor1: '#0c1528', bgColor2: '#1e3a8a', accentColor: '#60a5fa', line1Color: '#ffffff', line2Color: '#bae6fd' },
+    { name: '血月魔陰', bgColor1: '#140303', bgColor2: '#450a0a', accentColor: '#ef4444', line1Color: '#fca5a5', line2Color: '#ffffff' },
+    { name: '星河昔漣', bgColor1: '#150d2e', bgColor2: '#4c1d95', accentColor: '#e879f9', line1Color: '#fef08a', line2Color: '#f5d0fe' },
+    { name: '毒液螢光', bgColor1: '#051a0c', bgColor2: '#14532d', accentColor: '#4ade80', line1Color: '#bef264', line2Color: '#ffffff' },
+    { name: '霜藍鏡流', bgColor1: '#071422', bgColor2: '#0c4a6e', accentColor: '#7dd3fc', line1Color: '#e0f2fe', line2Color: '#ffffff' },
+    { name: '赤金王者', bgColor1: '#240808', bgColor2: '#7f1d1d', accentColor: '#fbbf24', line1Color: '#fde047', line2Color: '#ffffff' },
+    { name: '蜜桃甜夢', bgColor1: '#260916', bgColor2: '#831843', accentColor: '#fda4af', line1Color: '#fef08a', line2Color: '#fff1f2' },
+    { name: '藍紫幻夢', bgColor1: '#0f102b', bgColor2: '#312e81', accentColor: '#818cf8', line1Color: '#fde047', line2Color: '#e0e7ff' },
+    { name: '琥珀古銅', bgColor1: '#1a1007', bgColor2: '#5c3310', accentColor: '#d97706', line1Color: '#fde68a', line2Color: '#ffffff' },
+    { name: '暗夜鋼鐵', bgColor1: '#090d16', bgColor2: '#1e293b', accentColor: '#94a3b8', line1Color: '#facc15', line2Color: '#f8fafc' },
+    { name: '日落晚霞', bgColor1: '#240c14', bgColor2: '#7c2d12', accentColor: '#fb923c', line1Color: '#fef08a', line2Color: '#ffedd5' },
+    { name: '極致紅黑', bgColor1: '#09090b', bgColor2: '#27272a', accentColor: '#dc2626', line1Color: '#ef4444', line2Color: '#ffffff' },
   ];
 
   // IndexedDB helper for persisting custom uploaded images across reloads
@@ -1050,7 +1122,7 @@
       const s = state.zeroT;
       body.innerHTML = `
         <div class="section-card">
-          <h3>快速主題配色</h3>
+          <h3>文字與主題配色預設（24 套一鍵切換）</h3>
           <div class="preset-swatches">
             ${ZEROT_PRESETS.map((p, i) => `
               <button class="swatch-btn" data-preset="${i}" style="background:linear-gradient(135deg,${p.themeAccent},${p.themeColor})">${p.name}</button>
@@ -1128,10 +1200,12 @@
 
       body.querySelectorAll('.swatch-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          pushUndo();
           const p = ZEROT_PRESETS[Number(btn.dataset.preset)];
           Object.assign(state.zeroT, p);
           renderInspector();
           render();
+          showToast(`已套用「${p.name}」配色`);
         });
       });
 
@@ -1209,6 +1283,15 @@
         </div>
 
         <div class="section-card">
+          <h3>文字配色預設（24 套一鍵切換）</h3>
+          <div class="preset-swatches">
+            ${SPLIT_PRESETS.map((p, i) => `
+              <button class="swatch-btn sp-swatch" data-preset="${i}" style="background:linear-gradient(135deg,${p.topColor1},${p.topColor2});border-color:${p.captionColor}">${p.name}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="section-card">
           <h3>頂部主標題</h3>
           <div class="field"><label>標題文字（例：4.7星啟混沌）</label><input type="text" id="spTitle" value="${s.topTitle}"></div>
           <div class="field-row-3">
@@ -1237,6 +1320,22 @@
           </div>
         </div>
       `;
+
+      body.querySelectorAll('.sp-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pushUndo();
+          const p = SPLIT_PRESETS[Number(btn.dataset.preset)];
+          Object.assign(state.split, {
+            topColor1: p.topColor1,
+            topColor2: p.topColor2,
+            topStroke: p.topStroke,
+            captionColor: p.captionColor,
+          });
+          renderInspector();
+          render();
+          showToast(`已套用「${p.name}」配色`);
+        });
+      });
 
       document.getElementById('spCount').addEventListener('change', (e) => {
         state.split.panelCount = Number(e.target.value);
@@ -1286,7 +1385,12 @@
         </div>
 
         <div class="section-card">
-          <h3>配色設定</h3>
+          <h3>配色預設（24 套一鍵切換）</h3>
+          <div class="preset-swatches">
+            ${GUIDE_PRESETS.map((p, i) => `
+              <button class="swatch-btn gd-swatch" data-preset="${i}" style="background:linear-gradient(135deg,${p.accentColor},${p.bgColor2})">${p.name}</button>
+            `).join('')}
+          </div>
           <div class="field-row-3">
             <div class="field"><label>背景深色</label><input type="color" id="gdBg1" value="${s.bgColor1}"></div>
             <div class="field"><label>背景亮色</label><input type="color" id="gdBg2" value="${s.bgColor2}"></div>
@@ -1298,6 +1402,23 @@
           </div>
         </div>
       `;
+
+      body.querySelectorAll('.gd-swatch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pushUndo();
+          const p = GUIDE_PRESETS[Number(btn.dataset.preset)];
+          Object.assign(state.guide, {
+            bgColor1: p.bgColor1,
+            bgColor2: p.bgColor2,
+            accentColor: p.accentColor,
+            line1Color: p.line1Color,
+            line2Color: p.line2Color,
+          });
+          renderInspector();
+          render();
+          showToast(`已套用「${p.name}」配色`);
+        });
+      });
 
       const bindGd = (id, key) => {
         document.getElementById(id).addEventListener('input', (e) => {
