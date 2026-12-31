@@ -49,6 +49,9 @@
         <option value="Potta One">字體：Potta One（軟萌手繪粗體）</option>
         <option value="LXGW WenKai TC">字體：霞鶩文楷（劇情文藝）</option>
       </select>
+      <button id="btnUndo" class="btn-small" title="復原上一步 (Ctrl+Z)">↩</button>
+      <button id="btnRedo" class="btn-small" title="重做 (Ctrl+Y)">↪</button>
+      <button id="btnDrafts" class="btn-small" title="管理多組已保存的封面草稿">📁 草稿箱</button>
       <button id="btnClearCache" class="btn-small" title="圖片與草稿會自動快取於本機瀏覽器，點擊可清除快取">💾 本機快取</button>
       <select id="safeZoneSelect" class="select-compact" title="平台介面安全區預覽（不會輸出到成圖）">
         <option value="none">遮罩預覽：關閉</option>
@@ -59,6 +62,7 @@
         <option value="1920x1080">1920 × 1080 (Full HD)</option>
         <option value="1280x720">1280 × 720 (YT / B站標準)</option>
       </select>
+      <button id="btnCopyImg" class="btn-secondary" title="直接複製高清圖片到剪貼簿，可 Ctrl+V 貼上">📋 複製</button>
       <button id="btnExportPng" class="btn-primary">匯出 PNG</button>
       <button id="btnExportJpg" class="btn-secondary">匯出 JPG</button>
     </div>
@@ -111,7 +115,7 @@
 
       <div class="canvas-wrapper" id="canvasWrapper">
         <canvas id="coverCanvas" width="1920" height="1080"></canvas>
-        <div class="canvas-hint">提示：直接在畫布上「拖曳」可調整選中圖層位置，「滾輪」可縮放大小</div>
+        <div class="canvas-hint">提示：點擊畫布分欄／頭像可直接選取圖層，「拖曳」移動位置，「滾輪」縮放大小，支援 Ctrl+Z 復原</div>
       </div>
 
       <div class="stage-footer">
@@ -120,25 +124,45 @@
           <canvas id="miniCanvas" width="320" height="180"></canvas>
         </div>
         <div class="quick-transform" id="quickTransform">
-          <div class="mini-label">目前圖層微調（<span id="transformSlotName">左側主角色</span>）</div>
-          <div class="slider-row">
-            <label>縮放</label>
-            <input type="range" id="slotScale" min="0.2" max="3.0" step="0.02" value="1" />
-            <span id="slotScaleVal">100%</span>
+          <div class="mini-label" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>目前圖層微調（<span id="transformSlotName">左側主角色</span>）</span>
+            <span id="saveStatus" class="save-status">✓ 已自動存檔</span>
           </div>
-          <div class="slider-row">
-            <label>水平 X</label>
-            <input type="range" id="slotX" min="-800" max="800" step="2" value="0" />
-            <span id="slotXVal">0</span>
-          </div>
-          <div class="slider-row">
-            <label>垂直 Y</label>
-            <input type="range" id="slotY" min="-800" max="800" step="2" value="0" />
-            <span id="slotYVal">0</span>
-          </div>
-          <div class="btn-row">
-            <button id="btnResetSlot" class="btn-small">重設此圖層位置</button>
-            <button id="btnClearSlot" class="btn-small btn-danger">清除此圖層圖片</button>
+          <div class="transform-grid">
+            <div>
+              <div class="slider-row">
+                <label>縮放</label>
+                <input type="range" id="slotScale" min="0.2" max="3.0" step="0.02" value="1" />
+                <span id="slotScaleVal">100%</span>
+              </div>
+              <div class="slider-row">
+                <label>水平 X</label>
+                <input type="range" id="slotX" min="-800" max="800" step="2" value="0" />
+                <span id="slotXVal">0</span>
+              </div>
+              <div class="slider-row">
+                <label>垂直 Y</label>
+                <input type="range" id="slotY" min="-800" max="800" step="2" value="0" />
+                <span id="slotYVal">0</span>
+              </div>
+            </div>
+            <div>
+              <div class="slider-row">
+                <label>亮度</label>
+                <input type="range" id="slotBright" min="50" max="150" step="2" value="100" />
+                <span id="slotBrightVal">100%</span>
+              </div>
+              <div class="slider-row">
+                <label>飽和度</label>
+                <input type="range" id="slotSat" min="0" max="180" step="2" value="100" />
+                <span id="slotSatVal">100%</span>
+              </div>
+              <div class="btn-row" style="margin-top:4px;">
+                <button id="btnFlipSlot" class="btn-small" title="水平鏡像翻轉此圖層">⇄ 水平翻轉</button>
+                <button id="btnResetSlot" class="btn-small">重設</button>
+                <button id="btnClearSlot" class="btn-small btn-danger">清除</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -179,6 +203,22 @@
     </div>
     <div class="gallery-modal-grid" id="modalAssetGrid"></div>
   </div>
+
+  <!-- Drafts Manager Modal -->
+  <div class="gallery-modal" id="draftsModal">
+    <div class="gallery-modal-header">
+      <h2 style="font-size:18px;font-weight:900;">📁 封面草稿箱（儲存多組常用封面隨時切換）</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="newDraftName" placeholder="輸入草稿名稱（例：4.8 混沌上半）" style="width:260px;background:var(--bg-card);border:1px solid var(--border);color:#fff;padding:7px 12px;border-radius:8px;font-size:13px;outline:none;" />
+        <button id="btnSaveNamedDraft" class="btn-primary">＋ 儲存目前封面</button>
+        <button id="btnCloseDrafts" class="btn-secondary">✕ 關閉</button>
+      </div>
+    </div>
+    <div class="drafts-grid" id="draftsGrid"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
 
   <script src="app.js"></script>
 </body>

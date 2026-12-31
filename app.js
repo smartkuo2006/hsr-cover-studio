@@ -24,7 +24,17 @@
   const imageCache = new Map();
 
   function makeLayer(url = '', scale = 1, x = 0, y = 0) {
-    return { url, scale, x, y, label: '' };
+    return { url, scale, x, y, flipX: false, brightness: 100, saturation: 100, label: '' };
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
   const state = {
@@ -33,6 +43,8 @@
       boss: makeLayer('', 1.1, 180, -30),
       bossOpacity: 0.34,
       bossBlur: 2,
+      showEnDecor: true,
+      showSquad: true,
       enBig: 'HIMEKO',
       enSub: 'Himeko nova',
       enFooter: 'HONKAI STAR RAIL',
@@ -224,7 +236,7 @@
     return null;
   }
 
-  // Helper: draw image cover-fit inside rect with user offset & scale
+  // Helper: draw image cover-fit inside rect with user offset, scale, flipX, brightness & saturation
   function drawLayerInBox(c, img, layer, bx, by, bw, bh, alignTop = true) {
     if (!img) return;
     const iw = img.naturalWidth || img.width;
@@ -235,7 +247,22 @@
     const dh = ih * s;
     const cx = bx + bw / 2 + (layer.x || 0);
     const cy = alignTop ? by + dh / 2 - (dh - bh) * 0.25 + (layer.y || 0) : by + bh / 2 + (layer.y || 0);
-    c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+
+    c.save();
+    const br = layer.brightness ?? 100;
+    const sat = layer.saturation ?? 100;
+    if (br !== 100 || sat !== 100) {
+      const prev = c.filter && c.filter !== 'none' ? c.filter + ' ' : '';
+      c.filter = `${prev}brightness(${br}%) saturate(${sat}%)`;
+    }
+    if (layer.flipX) {
+      c.translate(cx, cy);
+      c.scale(-1, 1);
+      c.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    } else {
+      c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+    }
+    c.restore();
   }
 
   // Helper: draw stroked gradient text
@@ -278,7 +305,7 @@
   // ========================================================
   function renderZeroT(c) {
     const s = state.zeroT;
-    const squadW = 240;
+    const squadW = s.showSquad !== false ? 240 : 0;
     const contentW = W - squadW;
 
     // 1. Base warm/tinted backdrop
@@ -329,46 +356,48 @@
       c.drawImage(heroCanvas, 0, 0);
     }
 
-    // 4. Far-left vertical English typography & theme strip
-    c.save();
-    // Vertical big outlined English name
-    c.translate(115, H - 70);
-    c.rotate(-Math.PI / 2);
-    c.font = '800 132px "Cinzel", "Noto Serif TC", serif';
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.lineWidth = 5;
-    c.strokeStyle = 'rgba(255,255,255,0.82)';
-    c.strokeText(s.enBig.toUpperCase(), 0, 0);
-    c.fillStyle = 'rgba(255,255,255,0.22)';
-    c.fillText(s.enBig.toUpperCase(), 0, 0);
-    c.restore();
-
-    // Vertical colored ribbon strip
-    if (s.enSub) {
+    // 4. Far-left vertical English typography & theme strip (toggleable)
+    if (s.showEnDecor !== false) {
       c.save();
-      c.fillStyle = s.themeAccent;
-      c.globalAlpha = 0.88;
-      c.fillRect(195, 0, 74, 420);
-      c.globalAlpha = 1;
-      c.translate(232, 395);
+      // Vertical big outlined English name
+      c.translate(115, H - 70);
       c.rotate(-Math.PI / 2);
-      c.font = '600 44px "Cinzel", serif';
-      c.fillStyle = '#fff5f5';
+      c.font = '800 132px "Cinzel", "Noto Serif TC", serif';
       c.textAlign = 'left';
       c.textBaseline = 'middle';
-      c.fillText(s.enSub, 0, 0);
+      c.lineWidth = 5;
+      c.strokeStyle = 'rgba(255,255,255,0.82)';
+      c.strokeText(s.enBig.toUpperCase(), 0, 0);
+      c.fillStyle = 'rgba(255,255,255,0.22)';
+      c.fillText(s.enBig.toUpperCase(), 0, 0);
       c.restore();
-    }
 
-    // Bottom left tiny footer
-    if (s.enFooter) {
-      c.save();
-      c.font = '700 28px "Cinzel", sans-serif';
-      c.fillStyle = 'rgba(255,255,255,0.75)';
-      c.textAlign = 'left';
-      c.fillText(s.enFooter, 220, H - 24);
-      c.restore();
+      // Vertical colored ribbon strip
+      if (s.enSub) {
+        c.save();
+        c.fillStyle = s.themeAccent;
+        c.globalAlpha = 0.88;
+        c.fillRect(195, 0, 74, 420);
+        c.globalAlpha = 1;
+        c.translate(232, 395);
+        c.rotate(-Math.PI / 2);
+        c.font = '600 44px "Cinzel", serif';
+        c.fillStyle = '#fff5f5';
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText(s.enSub, 0, 0);
+        c.restore();
+      }
+
+      // Bottom left tiny footer
+      if (s.enFooter) {
+        c.save();
+        c.font = '700 28px "Cinzel", sans-serif';
+        c.fillStyle = 'rgba(255,255,255,0.75)';
+        c.textAlign = 'left';
+        c.fillText(s.enFooter, 220, H - 24);
+        c.restore();
+      }
     }
 
     // 5. Bottom-Right Dark Themed Banner Bar (Mode + Boss Name)
@@ -514,64 +543,66 @@
     });
     c.restore();
 
-    // 7. Far-Right Vertical 4-Character Squad Bar
-    c.save();
-    const sideGrad = c.createLinearGradient(contentW, 0, W, H);
-    sideGrad.addColorStop(0, s.themeColor);
-    sideGrad.addColorStop(1, '#26060d');
-    c.fillStyle = sideGrad;
-    c.fillRect(contentW, 0, squadW, H);
-
-    // Thin vertical highlight border
-    c.fillStyle = 'rgba(255,255,255,0.28)';
-    c.fillRect(contentW, 0, 4, H);
-
-    const slotCentersY = [150, 410, 670, 930];
-    const radius = 104;
-    const cx = contentW + squadW / 2;
-
-    s.squad.forEach((member, idx) => {
-      const cy = slotCentersY[idx];
-      // Circle backdrop
+    // 7. Far-Right Vertical 4-Character Squad Bar (toggleable)
+    if (s.showSquad !== false) {
       c.save();
-      c.beginPath();
-      c.arc(cx, cy, radius, 0, Math.PI * 2);
-      c.fillStyle = '#1b141a';
-      c.fill();
-      c.clip();
+      const sideGrad = c.createLinearGradient(contentW, 0, W, H);
+      sideGrad.addColorStop(0, s.themeColor);
+      sideGrad.addColorStop(1, '#26060d');
+      c.fillStyle = sideGrad;
+      c.fillRect(contentW, 0, squadW, H);
 
-      const mImg = getImageSync(member.layer.url);
-      if (mImg) {
-        drawLayerInBox(c, mImg, member.layer, cx - radius, cy - radius, radius * 2, radius * 2, true);
-      } else {
-        c.fillStyle = 'rgba(255,255,255,0.15)';
-        c.font = '700 34px "Noto Sans TC", sans-serif';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(`隊員 ${idx + 1}`, cx, cy);
-      }
+      // Thin vertical highlight border
+      c.fillStyle = 'rgba(255,255,255,0.28)';
+      c.fillRect(contentW, 0, 4, H);
+
+      const slotCentersY = [150, 410, 670, 930];
+      const radius = 104;
+      const cx = contentW + squadW / 2;
+
+      s.squad.forEach((member, idx) => {
+        const cy = slotCentersY[idx];
+        // Circle backdrop
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, radius, 0, Math.PI * 2);
+        c.fillStyle = '#1b141a';
+        c.fill();
+        c.clip();
+
+        const mImg = getImageSync(member.layer.url);
+        if (mImg) {
+          drawLayerInBox(c, mImg, member.layer, cx - radius, cy - radius, radius * 2, radius * 2, true);
+        } else {
+          c.fillStyle = 'rgba(255,255,255,0.15)';
+          c.font = '700 34px "Noto Sans TC", sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(`隊員 ${idx + 1}`, cx, cy);
+        }
+        c.restore();
+
+        // White ring border
+        c.beginPath();
+        c.arc(cx, cy, radius, 0, Math.PI * 2);
+        c.lineWidth = 7;
+        c.strokeStyle = '#ffffff';
+        c.stroke();
+
+        // Bottom-right eidolon+LC badge (e.g., 00, 60, 21)
+        if (member.badge) {
+          drawStylizedText(c, member.badge, cx + 66, cy + 72, {
+            font: '900 72px "Noto Sans TC", sans-serif',
+            fill: '#ffffff',
+            strokeColor: '#1a050a',
+            strokeWidth: 14,
+            shadowBlur: 10,
+            shadowY: 4,
+          });
+        }
+      });
       c.restore();
-
-      // White ring border
-      c.beginPath();
-      c.arc(cx, cy, radius, 0, Math.PI * 2);
-      c.lineWidth = 7;
-      c.strokeStyle = '#ffffff';
-      c.stroke();
-
-      // Bottom-right eidolon+LC badge (e.g., 00, 60, 21)
-      if (member.badge) {
-        drawStylizedText(c, member.badge, cx + 66, cy + 72, {
-          font: '900 72px "Noto Sans TC", sans-serif',
-          fill: '#ffffff',
-          strokeColor: '#1a050a',
-          strokeWidth: 14,
-          shadowBlur: 10,
-          shadowY: 4,
-        });
-      }
-    });
-    c.restore();
+    }
   }
 
   // ========================================================
@@ -997,6 +1028,14 @@
     document.getElementById('slotXVal').textContent = Math.round(layer.x);
     document.getElementById('slotY').value = layer.y;
     document.getElementById('slotYVal').textContent = Math.round(layer.y);
+    const br = layer.brightness ?? 100;
+    const sat = layer.saturation ?? 100;
+    document.getElementById('slotBright').value = br;
+    document.getElementById('slotBrightVal').textContent = `${br}%`;
+    document.getElementById('slotSat').value = sat;
+    document.getElementById('slotSatVal').textContent = `${sat}%`;
+    const flipBtn = document.getElementById('btnFlipSlot');
+    if (flipBtn) flipBtn.style.borderColor = layer.flipX ? 'var(--accent)' : '';
   }
 
   // ========================================================
@@ -1072,6 +1111,10 @@
         <div class="section-card">
           <h3>左側英文裝飾與背景 Boss 透明度</h3>
           <div class="field-row">
+            <label class="checkbox-row"><input type="checkbox" id="ztShowEn" ${s.showEnDecor !== false ? 'checked' : ''}> 顯示左側英文條</label>
+            <label class="checkbox-row"><input type="checkbox" id="ztShowSquad" ${s.showSquad !== false ? 'checked' : ''}> 顯示右側隊伍欄</label>
+          </div>
+          <div class="field-row">
             <div class="field"><label>垂直大英文</label><input type="text" id="ztEnBig" value="${s.enBig}"></div>
             <div class="field"><label>色帶副英文</label><input type="text" id="ztEnSub" value="${s.enSub}"></div>
           </div>
@@ -1118,6 +1161,16 @@
       bind('ztEnBig', 'enBig');
       bind('ztEnSub', 'enSub');
       bind('ztBossOp', 'bossOpacity', true);
+      document.getElementById('ztShowEn').addEventListener('change', (e) => {
+        pushUndo();
+        state.zeroT.showEnDecor = e.target.checked;
+        render();
+      });
+      document.getElementById('ztShowSquad').addEventListener('change', (e) => {
+        pushUndo();
+        state.zeroT.showSquad = e.target.checked;
+        render();
+      });
 
       body.querySelectorAll('.squad-pick').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1309,19 +1362,72 @@
     });
   }
 
+  // Incremental virtualized rendering for fast 881-image browsing
+  let filteredCache = [];
+  let sidebarRendered = 0;
+  let modalRendered = 0;
+  const BATCH_SIZE = 60;
+
+  function appendCards(container, items, startIdx, closeModalAfter) {
+    const slice = items.slice(startIdx, startIdx + BATCH_SIZE);
+    if (slice.length === 0) return 0;
+    const frag = document.createElement('div');
+    frag.innerHTML = buildAssetCardsHtml(slice);
+    while (frag.firstElementChild) {
+      const card = frag.firstElementChild;
+      card.addEventListener('click', () => {
+        pushUndo();
+        const layer = getActiveSlot().get();
+        layer.url = card.dataset.url;
+        saveDraftNow();
+        loadImage(layer.url).then(() => render());
+        if (closeModalAfter) {
+          document.getElementById('galleryModal').classList.remove('open');
+        }
+      });
+      container.appendChild(card);
+    }
+    return slice.length;
+  }
+
   function renderAssetGrid() {
-    const filtered = getFilteredAssets();
+    filteredCache = getFilteredAssets();
     const grid = document.getElementById('assetGrid');
-    grid.innerHTML = buildAssetCardsHtml(filtered);
-    bindCardClicks(grid, false);
+    grid.innerHTML = '';
+    grid.scrollTop = 0;
+    if (filteredCache.length === 0) {
+      grid.innerHTML = '<div class="empty-hint">找不到符合的素材，請試試其他關鍵字</div>';
+      sidebarRendered = 0;
+    } else {
+      sidebarRendered = appendCards(grid, filteredCache, 0, false);
+    }
 
     const modal = document.getElementById('galleryModal');
     if (modal && modal.classList.contains('open')) {
       const mGrid = document.getElementById('modalAssetGrid');
-      mGrid.innerHTML = buildAssetCardsHtml(filtered);
-      bindCardClicks(mGrid, true);
+      mGrid.innerHTML = '';
+      mGrid.scrollTop = 0;
+      if (filteredCache.length === 0) {
+        mGrid.innerHTML = '<div class="empty-hint">找不到符合的素材，請試試其他關鍵字</div>';
+        modalRendered = 0;
+      } else {
+        modalRendered = appendCards(mGrid, filteredCache, 0, true);
+      }
     }
   }
+
+  document.getElementById('assetGrid').addEventListener('scroll', (e) => {
+    const el = e.target;
+    if (sidebarRendered < filteredCache.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 260) {
+      sidebarRendered += appendCards(el, filteredCache, sidebarRendered, false);
+    }
+  });
+  document.getElementById('modalAssetGrid').addEventListener('scroll', (e) => {
+    const el = e.target;
+    if (modalRendered < filteredCache.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 300) {
+      modalRendered += appendCards(el, filteredCache, modalRendered, true);
+    }
+  });
 
   function findFirstAsset(charName, catPref = '立繪') {
     const folder = allFolders.find(f => f.name === charName);
@@ -1363,7 +1469,57 @@
   }
 
   // ========================================================
-  // Canvas Direct Drag & Wheel Zoom
+  // Undo / Redo History Stack (up to 30 snapshots)
+  // ========================================================
+  const undoStack = [];
+  const redoStack = [];
+  const MAX_HISTORY = 30;
+
+  function snapshotPayload() {
+    return JSON.stringify({ currentTemplate, activeFont, safeZoneMode, state });
+  }
+
+  function pushUndo() {
+    const snap = snapshotPayload();
+    if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+  }
+
+  async function applySnapshot(snapStr) {
+    const snap = JSON.parse(snapStr);
+    currentTemplate = snap.currentTemplate;
+    activeFont = snap.activeFont;
+    safeZoneMode = snap.safeZoneMode;
+    Object.assign(state.zeroT, snap.state.zeroT);
+    Object.assign(state.split, snap.state.split);
+    Object.assign(state.guide, snap.state.guide);
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.template === currentTemplate));
+    const fsel = document.getElementById('fontFamilySelect');
+    if (fsel) fsel.value = activeFont;
+    await Promise.all(collectAllStateUrls().map(loadImage));
+    renderSlotBar();
+    renderInspector();
+    render();
+  }
+
+  async function doUndo() {
+    if (!undoStack.length) { showToast('已經是最早一步'); return; }
+    redoStack.push(snapshotPayload());
+    await applySnapshot(undoStack.pop());
+    showToast('↩ 已復原');
+  }
+
+  async function doRedo() {
+    if (!redoStack.length) { showToast('沒有可重做的步驟'); return; }
+    undoStack.push(snapshotPayload());
+    await applySnapshot(redoStack.pop());
+    showToast('↪ 已重做');
+  }
+
+  // ========================================================
+  // Canvas Direct Click-to-Select, Drag & Wheel Zoom
   // ========================================================
   let dragging = false;
   let dragStartX = 0;
@@ -1372,6 +1528,32 @@
   let origY = 0;
 
   canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const cx = (e.clientX - rect.left) * (W / rect.width);
+    const cy = (e.clientY - rect.top) * (H / rect.height);
+
+    // Smart click-to-select layer right on canvas
+    let newSlot = null;
+    if (currentTemplate === 'split') {
+      const col = Math.min(state.split.panelCount - 1, Math.max(0, Math.floor(cx / (W / state.split.panelCount))));
+      newSlot = `panel${col}`;
+    } else if (currentTemplate === 'zeroT') {
+      if (state.zeroT.showSquad !== false && cx > W - 240) {
+        const idx = Math.min(3, Math.max(0, Math.floor(cy / (H / 4))));
+        newSlot = `squad${idx}`;
+      } else if (cx < 720) {
+        newSlot = 'hero';
+      }
+    } else if (currentTemplate === 'guide') {
+      if (state.guide.showLc && cx > 1440 && cy > 440) newSlot = 'lc';
+      else newSlot = 'hero';
+    }
+    if (newSlot && newSlot !== activeSlotKey) {
+      activeSlotKey = newSlot;
+      renderSlotBar();
+    }
+
+    pushUndo();
     const layer = getActiveSlot().get();
     dragging = true;
     dragStartX = e.clientX;
@@ -1458,6 +1640,123 @@
 
   document.getElementById('btnExportPng').addEventListener('click', () => exportImage('png'));
   document.getElementById('btnExportJpg').addEventListener('click', () => exportImage('jpg'));
+  document.getElementById('btnUndo').addEventListener('click', doUndo);
+  document.getElementById('btnRedo').addEventListener('click', doRedo);
+
+  // Copy HD PNG directly to clipboard
+  document.getElementById('btnCopyImg').addEventListener('click', async () => {
+    try {
+      const [outW, outH] = document.getElementById('exportSizeSelect').value.split('x').map(Number);
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = W;
+      fullCanvas.height = H;
+      renderToContext(fullCanvas.getContext('2d'), false);
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const octx = outCanvas.getContext('2d');
+      octx.imageSmoothingEnabled = true;
+      octx.imageSmoothingQuality = 'high';
+      octx.drawImage(fullCanvas, 0, 0, outW, outH);
+
+      const blob = await new Promise(res => outCanvas.toBlob(res, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showToast(`📋 已複製 ${outW}×${outH} 高清封面到剪貼簿！`);
+    } catch (err) {
+      showToast('剪貼簿複製失敗（請改用匯出 PNG）');
+    }
+  });
+
+  // Multi-Drafts Manager (localStorage)
+  const SAVED_DRAFTS_KEY = 'hsr_cover_studio_saved_drafts_v1';
+  function getSavedDrafts() {
+    try { return JSON.parse(localStorage.getItem(SAVED_DRAFTS_KEY) || '[]'); } catch (_) { return []; }
+  }
+  function setSavedDrafts(list) {
+    try { localStorage.setItem(SAVED_DRAFTS_KEY, JSON.stringify(list)); } catch (_) { showToast('儲存空間已滿，請刪除舊草稿'); }
+  }
+  function renderDraftsModal() {
+    const grid = document.getElementById('draftsGrid');
+    const list = getSavedDrafts();
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-hint">還沒有儲存任何草稿，輸入名稱後點上方「＋ 儲存目前封面」即可保存！</div>';
+      return;
+    }
+    grid.innerHTML = list.map((d, i) => `
+      <div class="draft-card">
+        <img src="${d.thumb}" alt="${d.name}" />
+        <div class="draft-card-body">
+          <div class="draft-card-title">${d.name}</div>
+          <div class="draft-card-time">${d.time}</div>
+          <div class="btn-row">
+            <button class="btn-primary" style="flex:1;padding:5px 8px;font-size:12px;" data-load-draft="${i}">套用此草稿</button>
+            <button class="btn-small btn-danger" data-del-draft="${i}">刪除</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+
+    grid.querySelectorAll('[data-load-draft]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        pushUndo();
+        const d = getSavedDrafts()[Number(btn.dataset.loadDraft)];
+        if (d) {
+          await applySnapshot(d.payload);
+          saveDraftNow();
+          document.getElementById('draftsModal').classList.remove('open');
+          showToast(`已套用草稿「${d.name}」`);
+        }
+      });
+    });
+    grid.querySelectorAll('[data-del-draft]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const list = getSavedDrafts();
+        list.splice(Number(btn.dataset.delDraft), 1);
+        setSavedDrafts(list);
+        renderDraftsModal();
+      });
+    });
+  }
+
+  document.getElementById('btnDrafts').addEventListener('click', () => {
+    renderDraftsModal();
+    document.getElementById('draftsModal').classList.add('open');
+  });
+  document.getElementById('btnCloseDrafts').addEventListener('click', () => {
+    document.getElementById('draftsModal').classList.remove('open');
+  });
+  document.getElementById('btnSaveNamedDraft').addEventListener('click', () => {
+    const nameInput = document.getElementById('newDraftName');
+    const name = nameInput.value.trim() || `未命名封面 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.width = 320;
+    thumbCanvas.height = 180;
+    thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, 320, 180);
+    const thumb = thumbCanvas.toDataURL('image/jpeg', 0.72);
+    const list = getSavedDrafts();
+    list.unshift({
+      name,
+      time: new Date().toLocaleString('zh-TW'),
+      thumb,
+      payload: snapshotPayload(),
+    });
+    setSavedDrafts(list.slice(0, 20));
+    nameInput.value = '';
+    renderDraftsModal();
+    showToast(`✓ 已儲存草稿「${name}」`);
+  });
+
+  // Keyboard shortcuts: Ctrl+Z / Ctrl+Y / Escape
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.getElementById('galleryModal').classList.remove('open');
+      document.getElementById('draftsModal').classList.remove('open');
+    }
+    if ((e.ctrlKey || e.metaKey) && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
+      else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); }
+    }
+  });
   document.getElementById('btnLoadDemo').addEventListener('click', () => loadDemoDefaults());
 
   document.getElementById('assetSearch').addEventListener('input', (e) => {
@@ -1538,11 +1837,36 @@
     render();
   });
 
+  document.getElementById('slotBright').addEventListener('input', (e) => {
+    const layer = getActiveSlot().get();
+    layer.brightness = Number(e.target.value);
+    document.getElementById('slotBrightVal').textContent = `${layer.brightness}%`;
+    render();
+  });
+  document.getElementById('slotSat').addEventListener('input', (e) => {
+    const layer = getActiveSlot().get();
+    layer.saturation = Number(e.target.value);
+    document.getElementById('slotSatVal').textContent = `${layer.saturation}%`;
+    render();
+  });
+  document.getElementById('btnFlipSlot').addEventListener('click', () => {
+    pushUndo();
+    const layer = getActiveSlot().get();
+    layer.flipX = !layer.flipX;
+    syncTransformSliders();
+    render();
+    showToast(layer.flipX ? '⇄ 已水平翻轉' : '⇄ 已還原方向');
+  });
+
   document.getElementById('btnResetSlot').addEventListener('click', () => {
+    pushUndo();
     const layer = getActiveSlot().get();
     layer.scale = 1;
     layer.x = 0;
     layer.y = 0;
+    layer.flipX = false;
+    layer.brightness = 100;
+    layer.saturation = 100;
     syncTransformSliders();
     render();
   });
@@ -1609,7 +1933,7 @@
     render();
 
     try {
-      const res = await fetch('./assets.json?v=20261227b', { cache: 'no-store' });
+      const res = await fetch('./assets.json?v=20261231', { cache: 'no-store' });
       const data = await res.json();
       allFolders = data.folders || [];
       flatAssets = [];
